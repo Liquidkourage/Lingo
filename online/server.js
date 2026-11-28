@@ -315,6 +315,10 @@ function nowIso() {
   return new Date().toISOString();
 }
 
+function normalizedPlayerCardLayout(value) {
+  return String(value || "").trim().toLowerCase() === "portrait" ? "portrait" : "landscape";
+}
+
 function windowOpenedAtIso() {
   // Keep millisecond precision so host/player/display deadlines match the
   // server advance clock instead of drifting up to ~1s from second flooring.
@@ -2485,6 +2489,7 @@ function serializeState(row) {
     hostNote: row.host_note,
     hostBroadcast: String(row.host_broadcast || ""),
     leaderboardVisible: Boolean(row.leaderboard_visible),
+    playerCardLayout: normalizedPlayerCardLayout(row.player_card_layout),
     awardAllBallsSeq: Number(row.award_all_balls_seq || 0),
     scrambleWord: String(row.scramble_word || ""),
     championDisplayName: getEffectiveChampion(row),
@@ -4065,6 +4070,22 @@ async function handleAdminAction(action, body) {
       return serializeState(await updateState({
         leaderboard_visible: Boolean(body.visible),
       }));
+    case "set-player-card-layout": {
+      const layout = normalizedPlayerCardLayout(body.layout);
+      const result = await pool.query(
+        `update app_state
+         set player_card_layout = $1,
+             updated_at = now()
+         where event_code = $2
+         returning *`,
+        [layout, currentEventCode()],
+      );
+      if (!result.rows[0]) {
+        throw new Error("Could not update card layout.");
+      }
+      notifyLive();
+      return serializeState(result.rows[0]);
+    }
     case "regenerate-scramble-word":
       return serializeState(await updateState({
         scramble_word: pickScrambleWord(),

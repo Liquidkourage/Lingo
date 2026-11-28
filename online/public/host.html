@@ -1815,6 +1815,7 @@
               <button id="saveHostBroadcastBtn" class="secondary" type="button">Save broadcast</button>
               <button id="setChampionBtn" type="button">Crown</button>
               <button id="toggleLeaderboardBtn" class="secondary" type="button">Show leaderboard</button>
+              <button id="toggleCardLayoutBtn" class="secondary" type="button">Portrait cards</button>
               <button id="regenerateScrambleBtn" class="secondary" type="button">New scramble</button>
             </div>
             <div class="show-tools-buttons" style="margin-top:0.45rem;">
@@ -1987,6 +1988,7 @@
       scrambleWordDisplay: document.getElementById('scrambleWordDisplay'),
       saveHostBroadcastBtn: document.getElementById('saveHostBroadcastBtn'),
       toggleLeaderboardBtn: document.getElementById('toggleLeaderboardBtn'),
+      toggleCardLayoutBtn: document.getElementById('toggleCardLayoutBtn'),
       regenerateScrambleBtn: document.getElementById('regenerateScrambleBtn'),
       toolsWordsBtn: document.getElementById('toolsWordsBtn'),
     };
@@ -3101,6 +3103,11 @@
           ? 'Hide leaderboard'
           : 'Show leaderboard';
       }
+      if (els.toggleCardLayoutBtn) {
+        els.toggleCardLayoutBtn.textContent = state.playerCardLayout === 'portrait'
+          ? 'Landscape cards'
+          : 'Portrait cards';
+      }
       scheduleHostPolling();
       scheduleHostTick();
       els.phaseBadge.textContent = PHASE_LABELS[phase] || PHASE_LABELS.idle;
@@ -3641,6 +3648,19 @@
         await runAction('set-leaderboard-visible', { visible: !visible }, visible ? 'Leaderboard hidden.' : 'Leaderboard shown.');
       } catch (error) {
         setStatus(els.showToolsStatus, error.message || 'Could not toggle leaderboard.', 'error');
+      }
+    });
+    els.toggleCardLayoutBtn?.addEventListener('click', async () => {
+      const portrait = currentState?.playerCardLayout === 'portrait';
+      const layout = portrait ? 'landscape' : 'portrait';
+      try {
+        await runAction(
+          'set-player-card-layout',
+          { layout },
+          layout === 'portrait' ? 'Portrait cards on the venue screen.' : 'Landscape cards on the venue screen.',
+        );
+      } catch (error) {
+        setStatus(els.showToolsStatus, error.message || 'Could not change card layout.', 'error');
       }
     });
     els.regenerateScrambleBtn.addEventListener('click', async () => {

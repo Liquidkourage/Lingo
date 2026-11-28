@@ -1949,6 +1949,65 @@
       height: clamp(140px, 24vh, 220px);
     }
 
+    .stage[data-card-layout="portrait"][data-phase="guessing"] .player-board,
+    .stage[data-card-layout="portrait"][data-phase="results"] .player-board,
+    .stage[data-card-layout="portrait"][data-phase="ended"] .player-board {
+      height: min(42vh, 460px);
+      max-height: min(46vh, 500px);
+      align-self: stretch;
+    }
+
+    .stage[data-card-layout="portrait"][data-live-rows="1"] .player-board {
+      height: min(42vh, 440px);
+      max-height: min(44vh, 460px);
+    }
+
+    .stage[data-card-layout="portrait"][data-live-rows="1"] .player-board-body,
+    .stage[data-card-layout="portrait"][data-phase="guessing"] .player-board-body,
+    .stage[data-card-layout="portrait"][data-phase="results"] .player-board-body,
+    .stage[data-card-layout="portrait"][data-phase="ended"] .player-board-body {
+      height: 100%;
+      flex: 1 1 auto;
+    }
+
+    .stage[data-card-layout="portrait"][data-live-rows="1"] .player-grid,
+    .stage[data-card-layout="portrait"][data-phase="guessing"] .player-grid,
+    .stage[data-card-layout="portrait"][data-phase="results"] .player-grid,
+    .stage[data-card-layout="portrait"][data-phase="ended"] .player-grid {
+      width: 100%;
+      height: 100%;
+      max-width: 100%;
+      place-content: stretch;
+      place-items: stretch;
+    }
+
+    .stage[data-card-layout="portrait"][data-live-layout="1x1"] .player-board {
+      width: auto;
+      height: min(46vh, 500px);
+      max-height: min(48vh, 520px);
+    }
+
+    .stage[data-card-layout="portrait"][data-live-layout="1x1"] .player-grid {
+      width: auto;
+      height: 100%;
+    }
+
+    .stage[data-card-layout="portrait"][data-live-layout="2x1"] .player-grid {
+      width: min(100%, 64vw);
+      height: 100%;
+    }
+
+    .stage[data-card-layout="portrait"][data-phase="guessing"] .player-card,
+    .stage[data-card-layout="portrait"][data-phase="results"] .player-card,
+    .stage[data-card-layout="portrait"][data-phase="ended"] .player-card {
+      width: auto;
+      height: 100%;
+      max-width: 100%;
+      max-height: 100%;
+      aspect-ratio: 3 / 4;
+      justify-self: center;
+    }
+
     .stage[data-phase="guessing"] .player-card,
     .stage[data-phase="results"] .player-card,
     .stage[data-phase="ended"] .player-card {
@@ -4676,6 +4735,17 @@
       { maxPlayers: 64, cols: 8, gapPx: 6 },
       { maxPlayers: Infinity, cols: 8, gapPx: 6 },
     ];
+    const LIVE_LAYOUT_TIERS_PORTRAIT = [
+      { maxPlayers: 5, cols: 5, gapPx: 12 },
+      { maxPlayers: 8, cols: 4, gapPx: 10 },
+      { maxPlayers: 10, cols: 5, gapPx: 10 },
+      { maxPlayers: 12, cols: 6, gapPx: 8 },
+      { maxPlayers: 18, cols: 6, gapPx: 8 },
+      { maxPlayers: 24, cols: 8, gapPx: 8 },
+      { maxPlayers: 32, cols: 8, gapPx: 7 },
+      { maxPlayers: 40, cols: 8, gapPx: 6 },
+      { maxPlayers: Infinity, cols: 8, gapPx: 6 },
+    ];
     /** Fixed card text scale by row count — set once per layout tier / phase. */
     const LIVE_CARD_SCALE_BY_ROWS = {
       1: 1.28,
@@ -4698,6 +4768,11 @@
     const KIOSK_MODE = ["1", "true", "yes"].includes((urlParams.get("kiosk") || "").toLowerCase())
       || ["1", "true", "yes"].includes((urlParams.get("fs") || "").toLowerCase());
     const LAYOUT_DEBUG = ["borders", "layout", "1", "true", "yes"].includes((urlParams.get("debug") || "").toLowerCase());
+    const DEMO_CARD_LAYOUT = (urlParams.get("cards") || "").toLowerCase() === "portrait"
+      ? "portrait"
+      : (urlParams.get("cards") || "").toLowerCase() === "landscape"
+        ? "landscape"
+        : "";
     const LIVE_PLAYER_CARD_SKIN = "liquid";
     const DEMO_CHAMPION = "NightOwl";
     const LINGO_AMBASSADOR_ALIASES = new Set(["jeewee"]);
@@ -4863,6 +4938,7 @@
         publicLetterMask: phase === "idle" ? "" : "L.N.O",
         publicKnownLetters: phase === "idle" || phase === "ended" ? "" : "GT",
         publicAbsentLetters: phase === "idle" || phase === "ended" ? "" : "BKR",
+        playerCardLayout: DEMO_CARD_LAYOUT || "landscape",
         guessWindowSeconds: 100,
         resultsWindowSeconds: 20,
         guessWindowOpenedAtIso: phase === "guessing"
@@ -5079,10 +5155,18 @@
       };
     }
 
-    function resolveLivePlayerLayout(playerCount, phase) {
+    function resolvePlayerCardLayout(state) {
+      if (DEMO_CARD_LAYOUT) return DEMO_CARD_LAYOUT;
+      return String(state && state.playerCardLayout || "").toLowerCase() === "portrait"
+        ? "portrait"
+        : "landscape";
+    }
+
+    function resolveLivePlayerLayout(playerCount, phase, cardLayout) {
       const count = Math.max(1, Math.floor(Number(playerCount) || 0));
-      const tier = LIVE_LAYOUT_TIERS.find((entry) => count <= entry.maxPlayers)
-        || LIVE_LAYOUT_TIERS[LIVE_LAYOUT_TIERS.length - 1];
+      const tiers = cardLayout === "portrait" ? LIVE_LAYOUT_TIERS_PORTRAIT : LIVE_LAYOUT_TIERS;
+      const tier = tiers.find((entry) => count <= entry.maxPlayers)
+        || tiers[tiers.length - 1];
       const cols = Math.min(tier.cols, count);
       const rows = Math.ceil(count / cols);
       const gap = tier.gapPx;
@@ -5113,8 +5197,9 @@
     }
 
     function liveLayoutApplyKey(playerCount, phase) {
-      const layout = resolveLivePlayerLayout(playerCount, phase);
-      return `${layout.cols}x${layout.rows}:${layout.gap}:${layout.scale.toFixed(3)}`;
+      const cardLayout = resolvePlayerCardLayout(currentState);
+      const layout = resolveLivePlayerLayout(playerCount, phase, cardLayout);
+      return `${cardLayout}:${layout.cols}x${layout.rows}:${layout.gap}:${layout.scale.toFixed(3)}`;
     }
 
     function syncLiveBoardLayout(playerCount, phase) {
@@ -5133,7 +5218,8 @@
     }
 
     function applyLivePlayerGridLayout(playerCount, phase) {
-      const layout = resolveLivePlayerLayout(playerCount, phase);
+      const cardLayout = resolvePlayerCardLayout(currentState);
+      const layout = resolveLivePlayerLayout(playerCount, phase, cardLayout);
 
       els.stage.style.setProperty("--live-cols", String(layout.cols));
       els.stage.style.setProperty("--live-rows", String(layout.rows));
@@ -6713,6 +6799,7 @@
       lastPhase = phase;
 
       els.stage.dataset.phase = phase;
+      els.stage.dataset.cardLayout = resolvePlayerCardLayout(currentState);
       renderTimer(currentState);
 
       const players = Array.isArray(currentState.players) ? currentState.players : [];
