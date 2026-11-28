@@ -2035,8 +2035,10 @@
     .stage[data-phase="guessing"] .player-card[data-phone="true"],
     .stage[data-phase="results"] .player-card[data-phone="true"],
     .stage[data-phase="ended"] .player-card[data-phone="true"] {
-      padding: 0.52em 0.28em 0.42em;
-      border-radius: 1.45em;
+      --phone-r: clamp(12px, 13cqw, 20px);
+      --phone-screen-r: clamp(8px, 9cqw, 14px);
+      padding: 0.42em 0.22em 0.34em;
+      border-radius: var(--phone-r);
       background:
         linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, transparent 16%),
         linear-gradient(90deg, rgba(255, 255, 255, 0.08) 0%, transparent 8%, transparent 92%, rgba(0, 0, 0, 0.28) 100%),
@@ -2141,9 +2143,9 @@
       min-width: 0;
       min-height: 0;
       height: 100%;
-      padding: 0.78em 0.12em 0.95em;
-      border-radius: 0.95em;
-      justify-content: center;
+      padding: 0.58em 0.1em 0.9em;
+      border-radius: var(--phone-screen-r, 10px);
+      justify-content: flex-start;
       overflow: hidden;
       background: rgba(4, 8, 16, 0.22);
       box-shadow:
@@ -2194,7 +2196,7 @@
         linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, transparent 16%),
         linear-gradient(90deg, rgba(255, 255, 255, 0.08) 0%, transparent 8%, transparent 92%, rgba(0, 0, 0, 0.28) 100%),
         linear-gradient(165deg, #4a4e5a 0%, #24262e 22%, #12141a 58%, #0a0b10 82%, #1c1e26 100%);
-      border-radius: 1.45em;
+      border-radius: var(--phone-r, 16px);
     }
 
     .stage[data-phase="guessing"] .player-card[data-phone="true"][data-card-skin="liquid"]::before,
@@ -2203,8 +2205,8 @@
     .stage[data-phase="guessing"] .player-card[data-phone="true"][data-card-skin="liquid"]::after,
     .stage[data-phase="results"] .player-card[data-phone="true"][data-card-skin="liquid"]::after,
     .stage[data-phase="ended"] .player-card[data-phone="true"][data-card-skin="liquid"]::after {
-      inset: 0.42em 0.24em 0.34em;
-      border-radius: 0.95em;
+      inset: 0.34em 0.2em 0.28em;
+      border-radius: var(--phone-screen-r, 10px);
     }
 
     .stage[data-phase="guessing"] .player-card[data-card-skin="liquid"]::before,
@@ -3011,11 +3013,20 @@
       line-height: 1.08;
       flex: 1 1 auto;
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: center;
       text-align: center;
       overflow: hidden;
       min-height: 0;
+      margin-top: 0.08em;
+    }
+
+    .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-name,
+    .stage[data-phase="results"] .player-card[data-phone="true"] .player-name,
+    .stage[data-phase="ended"] .player-card[data-phone="true"] .player-name {
+      flex: 1 1 auto;
+      align-items: flex-start;
+      padding-top: 0.04em;
     }
 
     .stage[data-phase="guessing"] .player-name-text,
@@ -3071,7 +3082,7 @@
       color: #d9fbff;
       text-shadow: 0 1px 0 #000, 0 0 8px rgba(0, 220, 255, 0.85);
       background: rgba(0, 8, 18, 0.88);
-      border-radius: 0 0.55em 0 0.7em;
+      border-radius: 0 var(--phone-screen-r, 10px) 0 8px;
       box-shadow: none;
     }
 
