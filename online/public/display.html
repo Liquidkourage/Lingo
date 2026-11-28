@@ -3077,7 +3077,8 @@
     .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-name,
     .stage[data-phase="results"] .player-card[data-phone="true"] .player-name,
     .stage[data-phase="ended"] .player-card[data-phone="true"] .player-name {
-      flex: 1 1 auto;
+      flex: 0 1 auto;
+      max-height: 34%;
       align-items: flex-start;
       padding-top: 0.04em;
     }
@@ -3200,15 +3201,72 @@
     }
 
     .stage[data-phase="results"] .player-card[data-phone="true"] .pattern-row,
-    .stage[data-phase="ended"] .player-card[data-phone="true"] .pattern-row {
-      position: absolute;
-      left: 0.08em;
-      right: 0.08em;
-      bottom: 0.28em;
+    .stage[data-phase="ended"] .player-card[data-phone="true"] .pattern-row,
+    .stage[data-phase="guessing"] .player-card[data-phone="true"] .pending-row,
+    .stage[data-phase="results"] .player-card[data-phone="true"] .phone-result-mark,
+    .stage[data-phase="ended"] .player-card[data-phone="true"] .phone-result-mark {
+      position: relative;
+      left: auto;
+      right: auto;
+      bottom: auto;
       z-index: 2;
-      flex: none;
-      margin-top: 0;
+      flex: 1 1 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 44%;
+      margin: 0;
+      padding: 0.12em 0 0.2em;
+    }
+
+    .stage[data-phase="results"] .player-card[data-phone="true"] .pattern-cell,
+    .stage[data-phase="ended"] .player-card[data-phone="true"] .pattern-cell,
+    .stage[data-phase="results"] .player-card[data-phone="true"] .phone-result-mark .pattern-cell,
+    .stage[data-phase="ended"] .player-card[data-phone="true"] .phone-result-mark .pattern-cell {
+      flex: 1 1 0;
       width: auto;
+      height: auto;
+      min-width: 0;
+      min-height: 32px;
+      max-height: 46cqh;
+      aspect-ratio: 0.78;
+      border-width: 2px;
+      border-radius: 0.2em;
+    }
+
+    .stage[data-phase="results"] .player-card[data-phone="true"] .pattern-symbol,
+    .stage[data-phase="ended"] .player-card[data-phone="true"] .pattern-symbol {
+      width: 86%;
+      height: 86%;
+    }
+
+    .phone-result-mark {
+      gap: 0.1em;
+    }
+
+    .phone-result-mark.is-solved {
+      gap: 0;
+    }
+
+    .phone-result-mark.is-solved .phone-result-icon {
+      display: flex;
+      width: min(58%, 3.4em);
+      height: auto;
+      aspect-ratio: 1;
+      color: #12e05a;
+      filter: drop-shadow(0 0 10px rgba(0, 255, 100, 0.65));
+    }
+
+    .phone-result-mark.is-solved .phone-result-icon svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .pattern-cell.is-ghost {
+      background: rgba(8, 16, 28, 0.28);
+      border: 2px solid rgba(210, 230, 255, 0.55);
+      box-shadow: none;
     }
 
     .stage[data-phase="guessing"] .player-status:empty,
@@ -3259,6 +3317,11 @@
     .stage[data-phase="guessing"] .pending-row.is-sealed-guess .pending-dot {
       width: 0.52em;
       height: 0.52em;
+    }
+
+    .stage[data-phase="guessing"] .player-card[data-phone="true"] .pending-row.is-sealed-guess .pending-dot {
+      width: clamp(12px, 14cqw, 22px);
+      height: clamp(12px, 14cqw, 22px);
     }
 
     .stage[data-phase="guessing"] .pending-row.is-sealed-guess.is-urgent .pending-dot {
@@ -4496,37 +4559,39 @@
     }
 
     .pattern-cell[data-mark="!"] {
-      background: var(--feedback-correct);
-      border-color: var(--feedback-correct-border);
-      box-shadow: 0 0 20px var(--feedback-correct-glow);
+      background: #14e45c;
+      border-color: #effff4;
+      box-shadow: 0 0 16px rgba(0, 255, 110, 0.7);
     }
 
     .pattern-cell[data-mark="?"] {
-      background: var(--feedback-present);
-      border-color: var(--feedback-present-border);
-      box-shadow: 0 0 20px var(--feedback-present-glow);
+      background: #ffd000;
+      border-color: #fff4b0;
+      box-shadow: 0 0 16px rgba(255, 204, 0, 0.8);
     }
 
     .pattern-cell[data-mark="/"] {
-      background: #6a1830;
-      border-color: var(--show-red);
-      box-shadow: 0 0 18px rgba(255, 34, 68, 0.82);
+      background: #ff2d4f;
+      border-color: #ffd5dc;
+      box-shadow: 0 0 16px rgba(255, 50, 80, 0.75);
     }
 
     .stage[data-phase="results"] .pattern-symbol,
     .stage[data-phase="ended"] .pattern-symbol,
     .stage[data-phase="guessing"] .pattern-symbol {
-      color: rgba(8, 20, 12, 0.92);
+      color: #07140c;
     }
 
     .stage[data-phase="results"] .pattern-cell[data-mark="?"] .pattern-symbol,
     .stage[data-phase="ended"] .pattern-cell[data-mark="?"] .pattern-symbol {
-      color: rgba(40, 28, 0, 0.92);
+      color: #1a1200;
     }
 
     .stage[data-phase="results"] .pattern-cell[data-mark="/"] .pattern-symbol,
-    .stage[data-phase="ended"] .pattern-cell[data-mark="/"] .pattern-symbol {
-      color: #ffe4ea;
+    .stage[data-phase="ended"] .pattern-cell[data-mark="/"] .pattern-symbol,
+    .stage[data-phase="results"] .pattern-cell[data-mark="!"] .pattern-symbol,
+    .stage[data-phase="ended"] .pattern-cell[data-mark="!"] .pattern-symbol {
+      color: #fff;
     }
 
     .stage[data-live-density="lg"] .pattern-cell,
@@ -7080,6 +7145,41 @@
       } else if (existingPattern) {
         existingPattern.remove();
       }
+
+      const resultMarkKind = (
+        phase === "results" || (phase === "ended" && state.answerRevealed)
+      ) && !showRevealBoxes
+        ? (player.solvedCurrentWord || player.isWinner ? "solved" : "empty")
+        : "";
+      let resultMark = card.querySelector(".phone-result-mark");
+      if (resultMarkKind && card.dataset.phone === "true") {
+        if (!resultMark) {
+          resultMark = document.createElement("div");
+          body.appendChild(resultMark);
+        }
+        if (resultMark.dataset.kind !== resultMarkKind) {
+          resultMark.dataset.kind = resultMarkKind;
+          resultMark.className = `phone-result-mark is-${resultMarkKind}`;
+          resultMark.replaceChildren();
+          if (resultMarkKind === "solved") {
+            const icon = document.createElement("span");
+            icon.className = "phone-result-icon";
+            icon.innerHTML = patternMarkIcon("!");
+            resultMark.appendChild(icon);
+          } else {
+            for (let index = 0; index < 5; index += 1) {
+              const ghost = document.createElement("span");
+              ghost.className = "pattern-cell is-ghost";
+              ghost.setAttribute("aria-hidden", "true");
+              resultMark.appendChild(ghost);
+            }
+          }
+        } else if (resultMark.parentElement !== body) {
+          body.appendChild(resultMark);
+        }
+      } else if (resultMark) {
+        resultMark.remove();
+      }
     }
 
     function createPlayerCard(player, index, phase, state, options, newArrivals) {
@@ -7196,12 +7296,12 @@
 
     function patternMarkIcon(mark) {
       if (mark === "!") {
-        return `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5 10 18 19 6"/></svg>`;
+        return `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.5 9.8 18.2 19.5 5.8"/></svg>`;
       }
       if (mark === "?") {
-        return `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="3.4"/></svg>`;
+        return `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="4.6"/></svg>`;
       }
-      return `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" d="M6 6 18 18M18 6 6 18"/></svg>`;
+      return `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="4.8" stroke-linecap="round" d="M5.2 5.2 18.8 18.8M18.8 5.2 5.2 18.8"/></svg>`;
     }
 
     function renderRevealPatternBoxes(pattern, options = {}) {
