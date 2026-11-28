@@ -2035,18 +2035,23 @@
     .stage[data-phase="guessing"] .player-card[data-phone="true"],
     .stage[data-phase="results"] .player-card[data-phone="true"],
     .stage[data-phase="ended"] .player-card[data-phone="true"] {
-      --phone-r: clamp(12px, 13cqw, 20px);
-      --phone-screen-r: clamp(8px, 9cqw, 14px);
-      padding: 0.42em 0.22em 0.34em;
+      --phone-r: clamp(16px, 18cqw, 28px);
+      --phone-screen-r: clamp(12px, 14cqw, 22px);
+      padding: 0;
       border-radius: var(--phone-r);
-      background:
-        linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, transparent 16%),
-        linear-gradient(90deg, rgba(255, 255, 255, 0.08) 0%, transparent 8%, transparent 92%, rgba(0, 0, 0, 0.28) 100%),
-        linear-gradient(165deg, #4a4e5a 0%, #24262e 22%, #12141a 58%, #0a0b10 82%, #1c1e26 100%);
-      box-shadow:
-        0 0 0 1px rgba(255, 255, 255, 0.12),
-        inset 0 1px 0 rgba(255, 255, 255, 0.28),
-        inset 0 -2px 0 rgba(0, 0, 0, 0.55);
+      background: #05060a;
+      box-shadow: none;
+    }
+
+    .phone-shell {
+      position: absolute;
+      inset: 0;
+      z-index: 8;
+      width: 100%;
+      height: 100%;
+      object-fit: fill;
+      pointer-events: none;
+      user-select: none;
     }
 
     .phone-island,
@@ -2132,25 +2137,24 @@
     }
 
     .phone-screen {
-      position: relative;
+      position: absolute;
       z-index: 1;
-      flex: 1 1 auto;
+      inset: 6% 9.2% 6.2% 9.2%;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      width: 100%;
+      justify-content: flex-start;
+      width: auto;
       min-width: 0;
       min-height: 0;
-      height: 100%;
-      padding: 0.58em 0.1em 0.9em;
-      border-radius: var(--phone-screen-r, 10px);
-      justify-content: flex-start;
+      height: auto;
+      padding: 11% 6% 12%;
+      border-radius: var(--phone-screen-r, 14px);
       overflow: hidden;
-      background: rgba(4, 8, 16, 0.22);
-      box-shadow:
-        inset 0 0 0 1px rgba(255, 255, 255, 0.1),
-        inset 0 10px 16px rgba(0, 0, 0, 0.28);
+      background:
+        linear-gradient(180deg, rgba(5, 8, 16, 0.2) 0%, rgba(5, 8, 16, 0.45) 100%),
+        url("/assets/live-phone-wallpaper.jpg") center / cover no-repeat;
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.35);
     }
 
     .stage[data-phase="guessing"] .player-card[data-card-skin],
@@ -2192,11 +2196,27 @@
     .stage[data-phase="guessing"] .player-card[data-phone="true"][data-card-skin="liquid"],
     .stage[data-phase="results"] .player-card[data-phone="true"][data-card-skin="liquid"],
     .stage[data-phase="ended"] .player-card[data-phone="true"][data-card-skin="liquid"] {
-      background:
-        linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, transparent 16%),
-        linear-gradient(90deg, rgba(255, 255, 255, 0.08) 0%, transparent 8%, transparent 92%, rgba(0, 0, 0, 0.28) 100%),
-        linear-gradient(165deg, #4a4e5a 0%, #24262e 22%, #12141a 58%, #0a0b10 82%, #1c1e26 100%);
-      border-radius: var(--phone-r, 16px);
+      background: #05060a;
+      border-width: 0;
+      border-radius: var(--phone-r, 22px);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-status="waiting"] .phone-shell {
+      filter: drop-shadow(0 0 10px rgba(58, 216, 255, 0.85));
+    }
+
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-status="locked"] .phone-shell,
+    .stage[data-phase="results"] .player-card[data-phone="true"][data-status="locked"] .phone-shell {
+      filter: drop-shadow(0 0 10px rgba(240, 200, 74, 0.85));
+    }
+
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-card-tone="solved"] .phone-shell,
+    .stage[data-phase="results"] .player-card[data-phone="true"][data-card-tone="solved"] .phone-shell,
+    .stage[data-phase="ended"] .player-card[data-phone="true"][data-card-tone="solved"] .phone-shell,
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-status="winner"] .phone-shell,
+    .stage[data-phase="results"] .player-card[data-phone="true"][data-status="winner"] .phone-shell {
+      filter: drop-shadow(0 0 12px rgba(0, 255, 120, 0.8));
     }
 
     .stage[data-phase="guessing"] .player-card[data-phone="true"][data-card-skin="liquid"]::before,
@@ -2205,8 +2225,7 @@
     .stage[data-phase="guessing"] .player-card[data-phone="true"][data-card-skin="liquid"]::after,
     .stage[data-phase="results"] .player-card[data-phone="true"][data-card-skin="liquid"]::after,
     .stage[data-phase="ended"] .player-card[data-phone="true"][data-card-skin="liquid"]::after {
-      inset: 0.34em 0.2em 0.28em;
-      border-radius: var(--phone-screen-r, 10px);
+      display: none;
     }
 
     .stage[data-phase="guessing"] .player-card[data-card-skin="liquid"]::before,
@@ -2265,6 +2284,19 @@
       border-width: 5px;
       box-shadow: var(--live-card-frame-gold);
       animation: card-locked-settle 1.5s ease-in-out infinite;
+    }
+
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-card-skin="liquid"][data-status="waiting"],
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-card-skin="liquid"][data-status="locked"],
+    .stage[data-phase="results"] .player-card[data-phone="true"][data-card-skin="liquid"][data-status="locked"],
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-card-skin="liquid"][data-status="solved"],
+    .stage[data-phase="results"] .player-card[data-phone="true"][data-card-skin="liquid"][data-status="solved"],
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-card-skin="liquid"][data-status="winner"],
+    .stage[data-phase="results"] .player-card[data-phone="true"][data-card-skin="liquid"][data-status="winner"] {
+      border-width: 0;
+      box-shadow: none;
+      animation: none;
+      filter: none;
     }
 
     .stage[data-phase="guessing"] .player-card[data-card-skin="liquid"][data-status="waiting"] .player-status {
@@ -2379,6 +2411,19 @@
       border-color: #3dff8a !important;
       border-width: 5px !important;
       box-shadow: var(--live-card-frame-green) !important;
+    }
+
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-monarch="true"][data-card-skin="liquid"],
+    .stage[data-phase="results"] .player-card[data-phone="true"][data-monarch="true"][data-card-skin="liquid"],
+    .stage[data-phase="ended"] .player-card[data-phone="true"][data-monarch="true"][data-card-skin="liquid"] {
+      border-width: 0 !important;
+      box-shadow: none !important;
+    }
+
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-monarch="true"] .phone-shell,
+    .stage[data-phase="results"] .player-card[data-phone="true"][data-monarch="true"] .phone-shell,
+    .stage[data-phase="ended"] .player-card[data-phone="true"][data-monarch="true"] .phone-shell {
+      filter: drop-shadow(0 0 12px rgba(0, 255, 120, 0.85));
     }
 
     .stage[data-phase="guessing"] .player-card[data-monarch="true"][data-card-skin="liquid"]::before,
@@ -6149,30 +6194,19 @@
 
     function ensurePhoneChrome(card) {
       card.dataset.phone = "true";
-      if (!card.querySelector(".phone-island")) {
-        const island = document.createElement("div");
-        island.className = "phone-island";
-        island.setAttribute("aria-hidden", "true");
-        card.insertBefore(island, card.firstChild);
+      if (!card.querySelector(".phone-shell")) {
+        const shell = document.createElement("img");
+        shell.className = "phone-shell";
+        shell.src = "/assets/live-phone-shell.png";
+        shell.alt = "";
+        shell.setAttribute("aria-hidden", "true");
+        shell.draggable = false;
+        card.insertBefore(shell, card.firstChild);
       }
-      if (!card.querySelector(".phone-home")) {
-        const home = document.createElement("div");
-        home.className = "phone-home";
-        home.setAttribute("aria-hidden", "true");
-        card.appendChild(home);
-      }
-      if (!card.querySelector(".phone-side-vol")) {
-        const vol = document.createElement("div");
-        vol.className = "phone-side-vol";
-        vol.setAttribute("aria-hidden", "true");
-        card.appendChild(vol);
-      }
-      if (!card.querySelector(".phone-side-power")) {
-        const power = document.createElement("div");
-        power.className = "phone-side-power";
-        power.setAttribute("aria-hidden", "true");
-        card.appendChild(power);
-      }
+      card.querySelector(".phone-island")?.remove();
+      card.querySelector(".phone-home")?.remove();
+      card.querySelector(".phone-side-vol")?.remove();
+      card.querySelector(".phone-side-power")?.remove();
       let screen = card.querySelector(".phone-screen");
       if (!screen) {
         screen = document.createElement("div");
@@ -6185,9 +6219,7 @@
           || node.classList.contains("pending-row")
         ));
         movers.forEach((node) => screen.appendChild(node));
-        const home = card.querySelector(".phone-home");
-        if (home) card.insertBefore(screen, home);
-        else card.appendChild(screen);
+        card.appendChild(screen);
       }
       return screen;
     }
@@ -6201,6 +6233,7 @@
         }
         screen.remove();
       }
+      card.querySelector(".phone-shell")?.remove();
       card.querySelector(".phone-island")?.remove();
       card.querySelector(".phone-home")?.remove();
       card.querySelector(".phone-side-vol")?.remove();
