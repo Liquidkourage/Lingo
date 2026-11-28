@@ -113,7 +113,7 @@
     <h1>20-player rehearsal</h1>
     <p class="lede">
       Seeds <strong>Rehearsal 01–20</strong> only — no real phones. Bots join the lobby, then auto-submit legal guesses while guessing is open.
-      Use with <a href="/host">host</a> and <a href="/display">display</a> open beside this panel.
+      Use with <a id="ledeHostLink" href="/host">host</a> and <a id="ledeDisplayLink" href="/display">display</a> open beside this panel. Use the same join code as the venue screen.
     </p>
 
     <section class="panel">
@@ -122,6 +122,10 @@
         <div class="field">
           <label for="adminKey">Admin key</label>
           <input id="adminKey" type="password" autocomplete="current-password" placeholder="LINGO_ADMIN_KEY" />
+        </div>
+        <div class="field">
+          <label for="joinCode">Join code</label>
+          <input id="joinCode" type="text" maxlength="8" autocomplete="off" spellcheck="false" placeholder="Same as host / display" />
         </div>
         <button id="saveKeyBtn" class="secondary" type="button">Save key</button>
       </div>
@@ -157,14 +161,14 @@
       <h2>Run-through checklist</h2>
       <ol class="steps">
         <li>Click <strong>Setup 20 bots…</strong> (session must be idle, or allow force reset).</li>
-        <li>Open <strong><a href="/display">/display</a></strong> fullscreen — lobby should show 20 names.</li>
-        <li>Open <strong><a href="/host">/host</a></strong> — run reveal / continue / balls as normal.</li>
+        <li>Open <strong><a id="stepDisplayLink" href="/display">/display</a></strong> fullscreen — lobby should show 20 names.</li>
+        <li>Open <strong><a id="stepHostLink" href="/host">/host</a></strong> — run reveal / continue / balls as normal.</li>
         <li>Bots lock in within a few seconds each guessing wave (auto-guess stays on).</li>
         <li>Practice <strong>Reveal results</strong>, <strong>Continue</strong>, <strong>Reveal answer</strong>, pause timer.</li>
         <li>When done: <strong>Hard reset</strong> on host, then <strong>Clear bots</strong> here.</li>
       </ol>
       <p class="links">
-        <a href="/host">Host</a> · <a href="/display">Display</a> · <a href="/">Player</a> (leave closed during bot rehearsal)
+        <a id="footHostLink" href="/host">Host</a> · <a id="footDisplayLink" href="/display">Display</a> · <a id="footPlayLink" href="/">Player</a> (leave closed during bot rehearsal)
       </p>
     </section>
   </div>
@@ -172,6 +176,7 @@
   <script>
     const els = {
       adminKey: document.getElementById('adminKey'),
+      joinCode: document.getElementById('joinCode'),
       saveKeyBtn: document.getElementById('saveKeyBtn'),
       connectStatus: document.getElementById('connectStatus'),
       statBots: document.getElementById('statBots'),
@@ -193,6 +198,76 @@
       return localStorage.getItem('lingo_host_admin_key') || '';
     }
 
+    function normalizeJoinCode(value) {
+      const code = String(value || '').trim().toLowerCase();
+      if (!code || code === 'default') return 'default';
+      if (/^[a-z]{5}$/.test(code)) return code;
+      return 'default';
+    }
+
+    function storedJoinCode() {
+      return normalizeJoinCode(
+        localStorage.getItem('lingo_host_event_code')
+        || localStorage.getItem('lingo_join_code')
+        || localStorage.getItem('lingo_event_code'),
+      );
+    }
+
+    function urlJoinCode() {
+      const params = new URLSearchParams(window.location.search);
+      return normalizeJoinCode(params.get('join') || params.get('code') || params.get('event'));
+    }
+
+    function rehearsalEventCode() {
+      const typed = normalizeJoinCode(els.joinCode && els.joinCode.value);
+      if (typed && typed !== 'default') return typed;
+      const fromUrl = urlJoinCode();
+      if (fromUrl && fromUrl !== 'default') return fromUrl;
+      return storedJoinCode();
+    }
+
+    function joinQuery(path) {
+      const code = rehearsalEventCode();
+      if (!code || code === 'default') return path;
+      const sep = path.includes('?') ? '&' : '?';
+      return `${path}${sep}join=${encodeURIComponent(code)}`;
+    }
+
+    function syncRehearsalLinks() {
+      const pairs = [
+        ['ledeHostLink', '/host'],
+        ['ledeDisplayLink', '/display'],
+        ['stepHostLink', '/host'],
+        ['stepDisplayLink', '/display'],
+        ['footHostLink', '/host'],
+        ['footDisplayLink', '/display'],
+        ['footPlayLink', '/play'],
+      ];
+      pairs.forEach(([id, path]) => {
+        const link = document.getElementById(id);
+        if (link) link.href = joinQuery(path);
+      });
+    }
+
+    function applyJoinCodeToPage(code) {
+      const normalized = normalizeJoinCode(code);
+      if (els.joinCode) {
+        els.joinCode.value = normalized === 'default' ? '' : normalized.toUpperCase();
+      }
+      if (normalized && normalized !== 'default') {
+        localStorage.setItem('lingo_host_event_code', normalized);
+        localStorage.setItem('lingo_join_code', normalized);
+      }
+      const url = new URL(window.location.href);
+      if (!normalized || normalized === 'default') {
+        url.searchParams.delete('join');
+      } else {
+        url.searchParams.set('join', normalized);
+      }
+      window.history.replaceState({}, '', url);
+      syncRehearsalLinks();
+    }
+
     function setStatus(target, text, ok) {
       target.textContent = text || '';
       target.className = 'status' + (text ? (ok ? ' ok' : ' err') : '');
@@ -200,11 +275,13 @@
 
     function adminFetch(path, options = {}) {
       const key = els.adminKey.value.trim();
+      const eventCode = rehearsalEventCode();
       return fetch(path, {
         ...options,
         headers: {
           'Content-Type': 'application/json',
           'x-lingo-admin-key': key,
+          'x-lingo-event-code': eventCode,
           ...(options.headers || {}),
         },
       });
@@ -257,8 +334,17 @@
         return;
       }
       localStorage.setItem('lingo_host_admin_key', key);
-      setStatus(els.connectStatus, 'Key saved.', true);
+      applyJoinCodeToPage(els.joinCode.value);
+      const code = rehearsalEventCode();
+      setStatus(
+        els.connectStatus,
+        code && code !== 'default'
+          ? `Key saved. Driving join code ${code.toUpperCase()}.`
+          : 'Key saved. Using the default event — set the join code to match host/display.',
+        true,
+      );
     });
+    els.joinCode?.addEventListener('change', () => applyJoinCodeToPage(els.joinCode.value));
 
     els.setupBtn.addEventListener('click', async () => {
       els.setupBtn.disabled = true;
@@ -326,6 +412,7 @@
       }
     });
 
+    applyJoinCodeToPage(urlJoinCode() !== 'default' ? urlJoinCode() : storedJoinCode());
     els.adminKey.value = storedKey();
     if (els.adminKey.value) {
       refresh().then(() => {

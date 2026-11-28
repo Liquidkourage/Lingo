@@ -285,6 +285,9 @@ async function runRehearsalBotSubmissions(client = pool) {
       client: db,
     });
     await db.query("commit");
+    if (result && (result.submitted > 0 || result.autoRevealTriggered)) {
+      flushLiveNotify(db);
+    }
     return result;
   } catch (error) {
     await db.query("rollback");
@@ -4359,6 +4362,7 @@ app.post("/api/admin/rehearsal/:command", requireAdmin, async (req, res) => {
           }
 
           await client.query("commit");
+          flushLiveNotify(client);
           if (body.autoSubmit !== false) {
             rehearsalAutoSubmitEnabled = true;
           }
@@ -4400,6 +4404,7 @@ app.post("/api/admin/rehearsal/:command", requireAdmin, async (req, res) => {
         }
         await clearRehearsalBots(state.session_id, pool);
         rehearsalAutoSubmitEnabled = false;
+        notifyLive();
         const nextState = await getState();
         res.json({
           ok: true,
