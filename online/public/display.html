@@ -2834,7 +2834,8 @@
     .stage[data-phase="guessing"] .player-name,
     .stage[data-phase="results"] .player-name,
     .stage[data-phase="ended"] .player-name {
-      font-size: clamp(0.55em, 36cqh, 1.05em);
+      font-size: clamp(0.72em, 22cqh, 1.2em);
+      font-weight: 900;
       max-width: 100%;
       line-height: 1.05;
       flex: 0 0 auto;
@@ -2850,16 +2851,18 @@
     .stage[data-phase="guessing"] .player-balls,
     .stage[data-phase="results"] .player-balls,
     .stage[data-phase="ended"] .player-balls {
-      font-size: clamp(0.42em, 24cqh, 0.78em);
-      line-height: 1.05;
+      font-size: clamp(0.95em, 34cqh, 1.55em);
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      line-height: 0.95;
       flex: 0 0 auto;
-      margin-top: 0;
+      margin-top: 0.02em;
     }
 
     .stage[data-live-rows="1"] .player-name,
     .stage[data-live-rows="2"] .player-name {
       -webkit-line-clamp: 2;
-      font-size: clamp(0.6em, 28cqh, 1.08em);
+      font-size: clamp(0.78em, 24cqh, 1.28em);
     }
 
     .stage[data-card-layout="portrait"][data-phase="guessing"] .player-name,
@@ -2870,31 +2873,32 @@
       overflow-wrap: break-word;
       word-break: break-word;
       hyphens: none;
-      font-size: clamp(10px, 12cqw, 18px);
+      letter-spacing: -0.03em;
+      font-size: clamp(13px, 14cqw, 28px);
     }
 
     .stage[data-card-layout="portrait"][data-phase="guessing"] .player-balls,
     .stage[data-card-layout="portrait"][data-phase="results"] .player-balls,
     .stage[data-card-layout="portrait"][data-phase="ended"] .player-balls {
-      font-size: clamp(0.48em, 10cqh, 0.82em);
+      font-size: clamp(22px, 28cqw, 64px);
     }
 
     .stage[data-card-layout="portrait"][data-phase="guessing"] .player-status,
     .stage[data-card-layout="portrait"][data-phase="results"] .player-status,
     .stage[data-card-layout="portrait"][data-phase="ended"] .player-status {
-      font-size: clamp(0.42em, 8.5cqh, 0.72em);
+      font-size: clamp(0.38em, 7cqh, 0.62em);
     }
 
     .stage[data-phase="guessing"] .player-status,
     .stage[data-phase="results"] .player-status,
     .stage[data-phase="ended"] .player-status {
-      font-size: 0.72em;
+      font-size: 0.58em;
       font-weight: 800;
       line-height: 1.12;
-      margin-top: 0;
+      margin-top: 0.08em;
       white-space: normal;
       text-align: center;
-      flex: 1 1 auto;
+      flex: 0 1 auto;
       min-height: 0;
       max-width: 100%;
       overflow: hidden;
@@ -6211,8 +6215,12 @@
     }
 
     function formatPlayerBalls(balls) {
+      return String(Math.max(0, Number(balls || 0)));
+    }
+
+    function playerBallsAriaLabel(balls) {
       const total = Math.max(0, Number(balls || 0));
-      return `${total} Ball${total === 1 ? "" : "s"}`;
+      return `${total} ball${total === 1 ? "" : "s"}`;
     }
 
     function displayPotBalls(state) {
@@ -6473,7 +6481,9 @@
           ballsEl.className = "player-balls";
           nameEl.insertAdjacentElement("afterend", ballsEl);
         }
-        ballsEl.textContent = formatPlayerBalls(displayPlayerBallsPublic(player));
+        const ballTotal = displayPlayerBallsPublic(player);
+        ballsEl.textContent = formatPlayerBalls(ballTotal);
+        ballsEl.setAttribute("aria-label", playerBallsAriaLabel(ballTotal));
       } else if (ballsEl) {
         ballsEl.remove();
       }
@@ -6618,7 +6628,9 @@
         if (!nameEl || !ballsEl) return;
         const player = byName.get(String(nameEl.textContent || "").toLowerCase());
         if (!player) return;
-        ballsEl.textContent = formatPlayerBalls(displayPlayerBallsPublic(player));
+        const ballTotal = displayPlayerBallsPublic(player);
+        ballsEl.textContent = formatPlayerBalls(ballTotal);
+        ballsEl.setAttribute("aria-label", playerBallsAriaLabel(ballTotal));
       });
     }
 
