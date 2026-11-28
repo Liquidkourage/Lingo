@@ -2032,6 +2032,57 @@
       container-name: live-player-card;
     }
 
+    .stage[data-phase="guessing"] .player-card[data-phone="true"],
+    .stage[data-phase="results"] .player-card[data-phone="true"],
+    .stage[data-phase="ended"] .player-card[data-phone="true"] {
+      padding: 0.62em 0.3em 0.52em;
+      border-radius: 1.15em;
+      background: linear-gradient(165deg, #2a2d38 0%, #12141c 42%, #090a10 100%);
+    }
+
+    .phone-island,
+    .phone-home {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    .phone-island {
+      top: 0.28em;
+      width: 34%;
+      height: 0.34em;
+      border-radius: 999px;
+      background: #050508;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    .phone-home {
+      bottom: 0.2em;
+      width: 26%;
+      height: 0.2em;
+      border-radius: 999px;
+      background: #4a4d58;
+    }
+
+    .phone-screen {
+      position: relative;
+      z-index: 1;
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      min-width: 0;
+      min-height: 0;
+      height: 100%;
+      padding: 0.18em 0.12em 0.08em;
+      border-radius: 0.72em;
+      overflow: hidden;
+    }
+
     .stage[data-phase="guessing"] .player-card[data-card-skin],
     .stage[data-phase="results"] .player-card[data-card-skin],
     .stage[data-phase="ended"] .player-card[data-card-skin] {
@@ -2066,6 +2117,23 @@
       box-shadow: var(--live-card-frame-gold);
       overflow: hidden;
       isolation: isolate;
+    }
+
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-card-skin="liquid"],
+    .stage[data-phase="results"] .player-card[data-phone="true"][data-card-skin="liquid"],
+    .stage[data-phase="ended"] .player-card[data-phone="true"][data-card-skin="liquid"] {
+      background: linear-gradient(165deg, #2a2d38 0%, #12141c 42%, #090a10 100%);
+      border-radius: 1.15em;
+    }
+
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-card-skin="liquid"]::before,
+    .stage[data-phase="results"] .player-card[data-phone="true"][data-card-skin="liquid"]::before,
+    .stage[data-phase="ended"] .player-card[data-phone="true"][data-card-skin="liquid"]::before,
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-card-skin="liquid"]::after,
+    .stage[data-phase="results"] .player-card[data-phone="true"][data-card-skin="liquid"]::after,
+    .stage[data-phase="ended"] .player-card[data-phone="true"][data-card-skin="liquid"]::after {
+      inset: 0.5em 0.22em 0.42em;
+      border-radius: 0.72em;
     }
 
     .stage[data-phase="guessing"] .player-card[data-card-skin="liquid"]::before,
@@ -2859,7 +2927,8 @@
       text-overflow: ellipsis;
       white-space: normal;
       word-break: normal;
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
+      hyphens: none;
       text-wrap: balance;
     }
 
@@ -2889,7 +2958,7 @@
     .stage[data-card-layout="portrait"][data-phase="ended"] .player-name {
       -webkit-line-clamp: 3;
       white-space: normal;
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
       word-break: normal;
       hyphens: none;
       letter-spacing: -0.03em;
@@ -5430,6 +5499,7 @@
         return;
       }
       syncLiveBoardLayout(playerCount, phase);
+      window.requestAnimationFrame(fitAllLivePlayerNames);
     }
 
     function timerDisplayWindowKey(state) {
@@ -5915,6 +5985,130 @@
       return "clamp(10px, min(9.5cqw, 10cqh), 17px)";
     }
 
+    function liveCardBody(card) {
+      return card?.querySelector(".phone-screen") || card;
+    }
+
+    function ensurePhoneChrome(card) {
+      card.dataset.phone = "true";
+      if (!card.querySelector(".phone-island")) {
+        const island = document.createElement("div");
+        island.className = "phone-island";
+        island.setAttribute("aria-hidden", "true");
+        card.insertBefore(island, card.firstChild);
+      }
+      if (!card.querySelector(".phone-home")) {
+        const home = document.createElement("div");
+        home.className = "phone-home";
+        home.setAttribute("aria-hidden", "true");
+        card.appendChild(home);
+      }
+      let screen = card.querySelector(".phone-screen");
+      if (!screen) {
+        screen = document.createElement("div");
+        screen.className = "phone-screen";
+        const movers = [...card.children].filter((node) => (
+          node.classList.contains("player-name")
+          || node.classList.contains("player-balls")
+          || node.classList.contains("player-status")
+          || node.classList.contains("pattern-row")
+          || node.classList.contains("pending-row")
+        ));
+        movers.forEach((node) => screen.appendChild(node));
+        const home = card.querySelector(".phone-home");
+        if (home) card.insertBefore(screen, home);
+        else card.appendChild(screen);
+      }
+      return screen;
+    }
+
+    function clearPhoneChrome(card) {
+      delete card.dataset.phone;
+      const screen = card.querySelector(".phone-screen");
+      if (screen) {
+        while (screen.firstChild) {
+          card.insertBefore(screen.firstChild, screen);
+        }
+        screen.remove();
+      }
+      card.querySelector(".phone-island")?.remove();
+      card.querySelector(".phone-home")?.remove();
+    }
+
+    function liveNameOverflows(nameEl, lines) {
+      const size = parseFloat(getComputedStyle(nameEl).fontSize) || 12;
+      if (lines <= 1) {
+        return nameEl.scrollWidth > nameEl.clientWidth + 1;
+      }
+      const maxH = size * 1.08 * lines + 1;
+      return nameEl.scrollHeight > maxH || nameEl.scrollWidth > nameEl.clientWidth + 1;
+    }
+
+    function fitLivePlayerName(nameEl) {
+      if (!nameEl) return;
+      const text = String(nameEl.textContent || "").trim();
+      if (!text) return;
+      const width = nameEl.clientWidth;
+      if (width < 12) return;
+      const maxSize = Math.min(30, Math.max(13, width * 0.22));
+      const minSize = 10;
+      const wordCount = text.split(/\s+/).filter(Boolean).length;
+      const tryFit = (px, lines) => {
+        nameEl.style.setProperty("--live-name-size", `${px.toFixed(1)}px`);
+        nameEl.style.webkitLineClamp = "unset";
+        nameEl.style.whiteSpace = lines === 1 ? "nowrap" : "normal";
+        void nameEl.offsetWidth;
+        const overflows = liveNameOverflows(nameEl, lines);
+        nameEl.style.webkitLineClamp = String(lines);
+        return !overflows;
+      };
+      const applyFit = (px, lines) => {
+        let size = px;
+        for (let step = 0; step < 10 && size > minSize && !tryFit(size, lines); step += 1) {
+          size *= 0.9;
+        }
+        tryFit(Math.max(minSize, size), lines);
+        if (lines === 1) nameEl.style.removeProperty("min-height");
+        else nameEl.style.minHeight = `${(Math.max(minSize, size) * 1.1 * lines).toFixed(1)}px`;
+      };
+      const largest = (lines) => {
+        let lo = minSize;
+        let hi = maxSize;
+        let best = 0;
+        for (let step = 0; step < 12; step += 1) {
+          const mid = (lo + hi) / 2;
+          if (tryFit(mid, lines)) {
+            best = mid;
+            lo = mid;
+          } else {
+            hi = mid;
+          }
+        }
+        return best;
+      };
+      const one = largest(1);
+      if (wordCount === 1 && one >= 10) {
+        applyFit(one, 1);
+        return;
+      }
+      if (one >= 13) {
+        applyFit(one, 1);
+        return;
+      }
+      const two = largest(2);
+      if (two >= 11) {
+        applyFit(two, 2);
+        return;
+      }
+      applyFit(Math.max(minSize, largest(3)), 3);
+    }
+
+    function fitAllLivePlayerNames() {
+      document.querySelectorAll(".player-grid .player-name").forEach((nameEl) => {
+        fitLivePlayerName(nameEl);
+      });
+    }
+
     function phaseCopy(phase, state) {
       const letter = (state.publicFirstLetter || "").charAt(0).toUpperCase();
       const roundNum = Number(state.roundNumber || 0);
@@ -6217,7 +6411,7 @@
 
         let row = card.querySelector(".pending-row.is-sealed-guess");
         if (show && !row) {
-          card.appendChild(renderPendingRow());
+          liveCardBody(card).appendChild(renderPendingRow());
           changed = true;
           row = card.querySelector(".pending-row.is-sealed-guess");
         } else if (!show && row) {
@@ -6273,7 +6467,7 @@
       if (!kicker) {
         const nameEl = card.querySelector(".player-name");
         kicker = renderChampionKicker();
-        if (nameEl) {
+        if (nameEl && nameEl.parentElement === card) {
           card.insertBefore(kicker, nameEl);
         } else {
           card.appendChild(kicker);
@@ -6496,6 +6690,12 @@
     }
 
     function applyPlayerCardContent(card, player, index, phase, state, options) {
+      if (phase === "idle") {
+        clearPhoneChrome(card);
+      } else {
+        ensurePhoneChrome(card);
+      }
+      const body = liveCardBody(card);
       card.dataset.playerKey = playerBoardPlayerKey(player);
       card.dataset.status = phase === "guessing"
         ? (player.status || "waiting")
@@ -6541,12 +6741,13 @@
       if (!nameEl) {
         nameEl = document.createElement("div");
         nameEl.className = "player-name";
-        card.appendChild(nameEl);
+        body.appendChild(nameEl);
+      } else if (nameEl.parentElement !== body) {
+        body.appendChild(nameEl);
       }
-      // Keep CHAMPION label above the name if chrome was added before the name existed.
-      if (player.isChampion) {
+      if (player.isChampion && nameEl.parentElement === card) {
         const kicker = card.querySelector(".player-champion-kicker");
-        if (kicker && kicker.nextElementSibling !== nameEl) {
+        if (kicker && kicker.parentElement === card && kicker.nextElementSibling !== nameEl) {
           card.insertBefore(kicker, nameEl);
         }
       }
@@ -6571,6 +6772,9 @@
           ballsEl.className = "player-balls";
           nameEl.insertAdjacentElement("afterend", ballsEl);
         }
+        if (ballsEl.parentElement !== body) {
+          nameEl.insertAdjacentElement("afterend", ballsEl);
+        }
         const ballTotal = displayPlayerBallsPublic(player);
         ballsEl.textContent = formatPlayerBalls(ballTotal);
         ballsEl.setAttribute("aria-label", playerBallsAriaLabel(ballTotal));
@@ -6591,7 +6795,9 @@
       if (!statusEl) {
         statusEl = document.createElement("div");
         statusEl.className = "player-status";
-        card.appendChild(statusEl);
+        body.appendChild(statusEl);
+      } else if (statusEl.parentElement !== body) {
+        body.appendChild(statusEl);
       }
       statusEl.classList.toggle(
         "is-redundant",
@@ -6610,9 +6816,11 @@
       if (showRevealBoxes && normalizedPattern) {
         if (!existingPattern || existingPattern.dataset.pattern !== normalizedPattern) {
           existingPattern?.remove();
-          card.appendChild(renderRevealPatternBoxes(normalizedPattern, {
+          body.appendChild(renderRevealPatternBoxes(normalizedPattern, {
             animate: Boolean(options.animateGuessReveal),
           }));
+        } else if (existingPattern.parentElement !== body) {
+          body.appendChild(existingPattern);
         }
       } else if (existingPattern) {
         existingPattern.remove();
@@ -6781,6 +6989,7 @@
         && patchPlayerBoardCards(state, options)
       ) {
         lastPlayerBoardSignature = signature;
+        window.requestAnimationFrame(fitAllLivePlayerNames);
         return;
       }
 
@@ -6827,6 +7036,9 @@
 
       grid.appendChild(fragment);
       els.playerBoardBody.appendChild(grid);
+      if (phase !== "idle") {
+        window.requestAnimationFrame(fitAllLivePlayerNames);
+      }
     }
 
     function shouldShowBingo(state) {
