@@ -1110,6 +1110,16 @@
       font-size: clamp(14px, 2.4cqh, 32px);
     }
 
+    /* Portrait cards need a taller tray; keep tiles readable but smaller. */
+    .stage[data-card-layout="portrait"][data-phase="guessing"],
+    .stage[data-card-layout="portrait"][data-phase="results"],
+    .stage[data-card-layout="portrait"][data-phase="ended"] {
+      --live-tile-size: 2.55em;
+      --live-tile-font: 1.7em;
+      --live-logo-reserve: 8%;
+      --live-chrome-board-gap: max(1.1em, 2.2cqh);
+    }
+
     .live-chrome {
       display: none;
     }
@@ -1952,14 +1962,17 @@
     .stage[data-card-layout="portrait"][data-phase="guessing"] .player-board,
     .stage[data-card-layout="portrait"][data-phase="results"] .player-board,
     .stage[data-card-layout="portrait"][data-phase="ended"] .player-board {
-      height: min(42vh, 460px);
-      max-height: min(46vh, 500px);
+      height: 100%;
+      max-height: none;
+      min-height: 0;
       align-self: stretch;
     }
 
-    .stage[data-card-layout="portrait"][data-live-rows="1"] .player-board {
-      height: min(42vh, 440px);
-      max-height: min(44vh, 460px);
+    .stage[data-card-layout="portrait"][data-live-rows="1"] .player-board,
+    .stage[data-card-layout="portrait"][data-live-layout="1x1"] .player-board {
+      height: 100%;
+      max-height: none;
+      width: 100%;
     }
 
     .stage[data-card-layout="portrait"][data-live-rows="1"] .player-board-body,
@@ -1971,41 +1984,31 @@
     }
 
     .stage[data-card-layout="portrait"][data-live-rows="1"] .player-grid,
+    .stage[data-card-layout="portrait"][data-live-layout="1x1"] .player-grid,
+    .stage[data-card-layout="portrait"][data-live-layout="2x1"] .player-grid,
     .stage[data-card-layout="portrait"][data-phase="guessing"] .player-grid,
     .stage[data-card-layout="portrait"][data-phase="results"] .player-grid,
     .stage[data-card-layout="portrait"][data-phase="ended"] .player-grid {
       width: 100%;
       height: 100%;
       max-width: 100%;
-      place-content: stretch;
+      grid-template-columns: repeat(var(--live-cols, 4), minmax(0, var(--live-card-w, 1fr)));
+      grid-template-rows: repeat(var(--live-rows, 2), minmax(0, var(--live-card-h, 1fr)));
+      justify-content: center;
+      align-content: center;
       place-items: stretch;
-    }
-
-    .stage[data-card-layout="portrait"][data-live-layout="1x1"] .player-board {
-      width: auto;
-      height: min(46vh, 500px);
-      max-height: min(48vh, 520px);
-    }
-
-    .stage[data-card-layout="portrait"][data-live-layout="1x1"] .player-grid {
-      width: auto;
-      height: 100%;
-    }
-
-    .stage[data-card-layout="portrait"][data-live-layout="2x1"] .player-grid {
-      width: min(100%, 64vw);
-      height: 100%;
     }
 
     .stage[data-card-layout="portrait"][data-phase="guessing"] .player-card,
     .stage[data-card-layout="portrait"][data-phase="results"] .player-card,
     .stage[data-card-layout="portrait"][data-phase="ended"] .player-card {
-      width: auto;
+      width: 100%;
       height: 100%;
-      max-width: 100%;
-      max-height: 100%;
-      aspect-ratio: 3 / 4;
-      justify-self: center;
+      max-width: none;
+      max-height: none;
+      aspect-ratio: auto;
+      justify-self: stretch;
+      font-size: clamp(11px, 8.5cqh, 34px);
     }
 
     .stage[data-phase="guessing"] .player-card,
@@ -2840,6 +2843,7 @@
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 1;
       text-overflow: ellipsis;
+      white-space: normal;
       word-break: break-word;
     }
 
@@ -2856,6 +2860,29 @@
     .stage[data-live-rows="2"] .player-name {
       -webkit-line-clamp: 2;
       font-size: clamp(0.6em, 28cqh, 1.08em);
+    }
+
+    .stage[data-card-layout="portrait"][data-phase="guessing"] .player-name,
+    .stage[data-card-layout="portrait"][data-phase="results"] .player-name,
+    .stage[data-card-layout="portrait"][data-phase="ended"] .player-name {
+      -webkit-line-clamp: 2;
+      white-space: normal;
+      overflow-wrap: break-word;
+      word-break: break-word;
+      hyphens: none;
+      font-size: clamp(10px, 12cqw, 18px);
+    }
+
+    .stage[data-card-layout="portrait"][data-phase="guessing"] .player-balls,
+    .stage[data-card-layout="portrait"][data-phase="results"] .player-balls,
+    .stage[data-card-layout="portrait"][data-phase="ended"] .player-balls {
+      font-size: clamp(0.48em, 10cqh, 0.82em);
+    }
+
+    .stage[data-card-layout="portrait"][data-phase="guessing"] .player-status,
+    .stage[data-card-layout="portrait"][data-phase="results"] .player-status,
+    .stage[data-card-layout="portrait"][data-phase="ended"] .player-status {
+      font-size: clamp(0.42em, 8.5cqh, 0.72em);
     }
 
     .stage[data-phase="guessing"] .player-status,
@@ -5162,9 +5189,76 @@
         : "landscape";
     }
 
+    function measureLiveBoardBox() {
+      const el = els.playerBoardBody;
+      if (!el) return { w: 0, h: 0 };
+      const rect = el.getBoundingClientRect();
+      const styles = window.getComputedStyle(el);
+      const padX = (Number.parseFloat(styles.paddingLeft) || 0)
+        + (Number.parseFloat(styles.paddingRight) || 0);
+      const padY = (Number.parseFloat(styles.paddingTop) || 0)
+        + (Number.parseFloat(styles.paddingBottom) || 0);
+      return {
+        w: Math.max(0, rect.width - padX),
+        h: Math.max(0, rect.height - padY),
+      };
+    }
+
+    function packPortraitCards(count, boxW, boxH) {
+      const n = Math.max(1, count);
+      const gap = boxW >= 1400 ? 14 : boxW >= 900 ? 10 : 8;
+      if (boxW < 80 || boxH < 80) {
+        const cols = Math.min(n, n <= 5 ? n : n <= 12 ? 6 : 8);
+        return { cols, rows: Math.ceil(n / cols), gap, cardW: 0, cardH: 0 };
+      }
+      let best = null;
+      for (let cols = 1; cols <= n; cols += 1) {
+        const rows = Math.ceil(n / cols);
+        const cellW = (boxW - gap * Math.max(0, cols - 1)) / cols;
+        const cellH = (boxH - gap * Math.max(0, rows - 1)) / rows;
+        if (cellW < 52 || cellH < 72) continue;
+        let cardW = cellW;
+        let cardH = cardW * (4 / 3);
+        if (cardH > cellH) {
+          cardH = cellH;
+          cardW = cardH * (3 / 4);
+        }
+        if (cardW < 52 || cardH < 72) continue;
+        const area = cardW * cardH;
+        if (
+          !best
+          || area > best.area + 4
+          || (Math.abs(area - best.area) <= 4 && cardW > best.cardW)
+        ) {
+          best = { cols, rows, gap, cardW, cardH, area };
+        }
+      }
+      if (!best) {
+        const cols = Math.min(n, 8);
+        return { cols, rows: Math.ceil(n / cols), gap, cardW: 0, cardH: 0 };
+      }
+      return best;
+    }
+
     function resolveLivePlayerLayout(playerCount, phase, cardLayout) {
       const count = Math.max(1, Math.floor(Number(playerCount) || 0));
-      const tiers = cardLayout === "portrait" ? LIVE_LAYOUT_TIERS_PORTRAIT : LIVE_LAYOUT_TIERS;
+      if (cardLayout === "portrait") {
+        const box = measureLiveBoardBox();
+        const packed = packPortraitCards(count, box.w, box.h);
+        const scale = 1;
+        return {
+          cols: packed.cols,
+          rows: packed.rows,
+          gap: packed.gap,
+          scale,
+          count,
+          cardW: packed.cardW,
+          cardH: packed.cardH,
+          boxW: box.w,
+          boxH: box.h,
+        };
+      }
+      const tiers = LIVE_LAYOUT_TIERS;
       const tier = tiers.find((entry) => count <= entry.maxPlayers)
         || tiers[tiers.length - 1];
       const cols = Math.min(tier.cols, count);
@@ -5199,7 +5293,10 @@
     function liveLayoutApplyKey(playerCount, phase) {
       const cardLayout = resolvePlayerCardLayout(currentState);
       const layout = resolveLivePlayerLayout(playerCount, phase, cardLayout);
-      return `${cardLayout}:${layout.cols}x${layout.rows}:${layout.gap}:${layout.scale.toFixed(3)}`;
+      const sizeKey = cardLayout === "portrait"
+        ? `${Math.round(layout.boxW || 0)}x${Math.round(layout.boxH || 0)}:${Math.round(layout.cardW || 0)}x${Math.round(layout.cardH || 0)}`
+        : "";
+      return `${cardLayout}:${layout.cols}x${layout.rows}:${layout.gap}:${layout.scale.toFixed(3)}:${sizeKey}`;
     }
 
     function syncLiveBoardLayout(playerCount, phase) {
@@ -5229,11 +5326,24 @@
       els.stage.style.removeProperty("--live-grid-width");
       els.stage.style.removeProperty("--live-grid-height");
       els.stage.style.setProperty("--live-card-scale", layout.scale.toFixed(3));
+      if (layout.cardW > 0 && layout.cardH > 0) {
+        els.stage.style.setProperty("--live-card-w", `${Math.round(layout.cardW)}px`);
+        els.stage.style.setProperty("--live-card-h", `${Math.round(layout.cardH)}px`);
+      } else {
+        els.stage.style.removeProperty("--live-card-w");
+        els.stage.style.removeProperty("--live-card-h");
+      }
       els.stage.dataset.liveLayout = `${layout.cols}x${layout.rows}`;
       els.stage.dataset.liveRows = String(layout.rows);
       els.stage.dataset.livePlayers = String(layout.count);
 
       applyLiveLayoutDensity(playerCount);
+      if (cardLayout === "portrait" && !(layout.cardW > 0)) {
+        window.requestAnimationFrame(() => {
+          lastLiveLayoutApplyKey = "";
+          scheduleLiveBoardFit();
+        });
+      }
       return layout;
     }
 
@@ -6832,6 +6942,8 @@
         els.stage.style.removeProperty("--live-grid-width");
         els.stage.style.removeProperty("--live-grid-height");
         els.stage.style.removeProperty("--live-card-scale");
+        els.stage.style.removeProperty("--live-card-w");
+        els.stage.style.removeProperty("--live-card-h");
       }
 
       updateLobbyHeader(currentState);
