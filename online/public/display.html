@@ -3123,16 +3123,22 @@
     .stage[data-phase="ended"] .player-card[data-phone="true"] .player-balls {
       position: absolute;
       top: 5.4%;
-      right: 8.5%;
+      right: 7.5%;
       z-index: 9;
+      box-sizing: border-box;
       flex: none;
-      width: auto;
-      max-width: 42%;
+      width: max-content;
+      min-width: 2.35em;
+      max-width: none;
       height: auto;
       margin: 0;
-      padding: 0.14em 0.3em 0.16em;
-      font-size: clamp(16px, 16cqw, 24px);
+      padding: 0.12em 0.22em 0.14em;
+      font-size: clamp(13px, 12cqw, 20px);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0;
       line-height: 1;
+      white-space: nowrap;
+      overflow: visible;
       pointer-events: none;
       text-align: center;
       color: #7af0ff;
@@ -5158,7 +5164,7 @@
     const LINGO_VILLAIN_ALIASES = new Set(["lee"]);
     const LINGO_VILLAIN_DISPLAY = "Lee";
     let lastAwardAllBallsSeq = 0;
-    const DEMO_BALL_TOTALS = [18, 12, 24, 6, 30, 9, 15, 21, 14, 27, 11, 19, 8, 22, 16, 13, 25, 10, 20, 7];
+    const DEMO_BALL_TOTALS = [18, 12, 99, 6, 30, 9, 15, 21, 14, 27, 11, 19, 8, 22, 16, 13, 25, 10, 20, 7];
     const DEMO_PLAYER_NAMES = [
       "The Emperor's New Clone", "alex", "Lady of the Night", "kayla",
       "Captain Obvious", "mike04", "xXDarkLordXx", "ash",

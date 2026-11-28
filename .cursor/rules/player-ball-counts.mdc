@@ -1,0 +1,14 @@
+---
+description: Player ball counts routinely reach two digits
+alwaysApply: true
+---
+
+# Player ball counts are double digits
+
+Public player-card ball totals are integers that **routinely reach 10–99**. Single-digit layout is not enough.
+
+- Size every ball chip for **two digits** as the default case (`99` as readable as `9`).
+- Use tabular figures, nowrap, and a min-width that fits two digits plus padding.
+- Never clip, wrap, ellipsize, or scale a two-digit total into an unreadable smear.
+- Do not cover the player name to make the chip larger; keep the chip in the status pocket and reflow or scale it instead.
+- Demo and rehearsal data should include two-digit totals so this stays visible.
