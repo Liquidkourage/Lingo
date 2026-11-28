@@ -112,7 +112,7 @@
   <div class="wrap">
     <h1>20-player rehearsal</h1>
     <p class="lede">
-      Seeds <strong>Rehearsal 01–20</strong> only — no real phones. Bots join the lobby, then auto-submit legal guesses while guessing is open.
+      Seeds <strong>20 typical usernames</strong> only — no real phones. Bots join the lobby, then auto-submit legal guesses while guessing is open.
       Use with <a id="ledeHostLink" href="/host">host</a> and <a id="ledeDisplayLink" href="/display">display</a> open beside this panel. Use the same join code as the venue screen.
     </p>
 
@@ -403,7 +403,7 @@
     });
 
     els.clearBtn.addEventListener('click', async () => {
-      if (!window.confirm('Remove all Rehearsal 01–20 bots? Session must be idle.')) return;
+      if (!window.confirm('Remove all rehearsal bots? Session must be idle.')) return;
       try {
         await rehearsalCommand('clear');
         setStatus(els.actionStatus, 'Rehearsal bots cleared.', true);

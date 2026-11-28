@@ -1,12 +1,38 @@
 const REHEARSAL_BOT_COUNT = 20;
 const REHEARSAL_NAME_PREFIX = "Rehearsal ";
 
-const REHEARSAL_BOT_NAMES = Array.from({ length: REHEARSAL_BOT_COUNT }, (_, index) => (
-  `${REHEARSAL_NAME_PREFIX}${String(index + 1).padStart(2, "0")}`
-));
+const REHEARSAL_BOT_NAMES = [
+  "alex",
+  "sammy",
+  "jordan",
+  "kayla",
+  "mike04",
+  "nina",
+  "tyler",
+  "ash",
+  "morgan",
+  "jake",
+  "riley",
+  "devon",
+  "casey",
+  "skylar",
+  "jamie",
+  "drew",
+  "harper",
+  "quinn",
+  "logan",
+  "avery",
+];
+
+const REHEARSAL_BOT_NAME_SET = new Set(
+  REHEARSAL_BOT_NAMES.map((name) => name.toLowerCase()),
+);
 
 function isRehearsalBotName(displayName) {
-  return String(displayName || "").startsWith(REHEARSAL_NAME_PREFIX);
+  const name = String(displayName || "").trim();
+  if (!name) return false;
+  if (name.startsWith(REHEARSAL_NAME_PREFIX)) return true;
+  return REHEARSAL_BOT_NAME_SET.has(name.toLowerCase());
 }
 
 async function pickBotGuess(client) {
@@ -20,8 +46,15 @@ async function clearRehearsalBots(sessionId, client) {
   await client.query(
     `delete from players
      where session_id = $1
-       and display_name like $2`,
-    [sessionId, `${REHEARSAL_NAME_PREFIX}%`],
+       and (
+         display_name like $2
+         or lower(display_name) = any($3::text[])
+       )`,
+    [
+      sessionId,
+      `${REHEARSAL_NAME_PREFIX}%`,
+      REHEARSAL_BOT_NAMES.map((name) => name.toLowerCase()),
+    ],
   );
 }
 

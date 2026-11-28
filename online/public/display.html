@@ -2309,6 +2309,13 @@
       letter-spacing: 0.08em;
     }
 
+    .stage[data-card-layout="portrait"][data-phase="guessing"] .player-champion-kicker,
+    .stage[data-card-layout="portrait"][data-phase="results"] .player-champion-kicker,
+    .stage[data-card-layout="portrait"][data-phase="ended"] .player-champion-kicker {
+      font-size: clamp(8px, 8cqw, 12px);
+      letter-spacing: 0.04em;
+    }
+
     .stage[data-phase="guessing"] .player-card[data-monarch="true"],
     .stage[data-phase="results"] .player-card[data-monarch="true"],
     .stage[data-phase="ended"] .player-card[data-monarch="true"] {
@@ -2834,15 +2841,16 @@
     .stage[data-phase="guessing"] .player-name,
     .stage[data-phase="results"] .player-name,
     .stage[data-phase="ended"] .player-name {
-      font-size: clamp(0.72em, 22cqh, 1.2em);
+      font-size: clamp(0.92em, 32cqh, 1.55em);
       font-weight: 900;
+      letter-spacing: -0.02em;
       max-width: 100%;
-      line-height: 1.05;
+      line-height: 1.02;
       flex: 0 0 auto;
       overflow: hidden;
       display: -webkit-box;
       -webkit-box-orient: vertical;
-      -webkit-line-clamp: 1;
+      -webkit-line-clamp: 2;
       text-overflow: ellipsis;
       white-space: normal;
       word-break: break-word;
@@ -2862,7 +2870,7 @@
     .stage[data-live-rows="1"] .player-name,
     .stage[data-live-rows="2"] .player-name {
       -webkit-line-clamp: 2;
-      font-size: clamp(0.78em, 24cqh, 1.28em);
+      font-size: clamp(1em, 36cqh, 1.7em);
     }
 
     .stage[data-card-layout="portrait"][data-phase="guessing"] .player-name,
@@ -2874,7 +2882,7 @@
       word-break: break-word;
       hyphens: none;
       letter-spacing: -0.03em;
-      font-size: clamp(13px, 14cqw, 28px);
+      font-size: clamp(16px, 22cqw, 44px);
     }
 
     .stage[data-card-layout="portrait"][data-phase="guessing"] .player-balls,
@@ -4805,7 +4813,7 @@
         ? "landscape"
         : "";
     const LIVE_PLAYER_CARD_SKIN = "liquid";
-    const DEMO_CHAMPION = "NightOwl";
+    const DEMO_CHAMPION = "alex";
     const LINGO_AMBASSADOR_ALIASES = new Set(["jeewee"]);
     const LINGO_AMBASSADOR_DISPLAY = "Jeewee";
     const LINGO_VILLAIN_ALIASES = new Set(["lee"]);
@@ -4813,10 +4821,12 @@
     let lastAwardAllBallsSeq = 0;
     const DEMO_BALL_TOTALS = [18, 12, 24, 6, 30, 9, 15, 21, 14, 27, 11, 19, 8, 22, 16, 13, 25, 10, 20, 7];
     const DEMO_PLAYER_NAMES = [
-      "NightOwl", "PixelFox", "StormChaser", "EchoPlay", "LuckyStar",
-      "BlueJay", "CryptoKat", "NeonWave", "TurboTurtle", "Glitch",
-      "MoonLite", "StarForge", "VibeCheck", "ChillPill", "ZeroCool",
-      "HyperBeam", "CosmicRay", "DramaQueen", "SnackAttack", "BigBrain",
+      "alex", "sammy", "jordan", "kayla", "mike04",
+      "nina", "tyler", "ash", "morgan", "jake",
+      "riley", "devon", "casey", "skylar", "jamie",
+      "drew", "harper", "quinn", "logan", "avery",
+      "chris", "pat", "taylor", "cam", "reed",
+      "jules", "nico", "blake", "sasha", "evan",
     ];
 
     function demoPlayerExtras(index) {
