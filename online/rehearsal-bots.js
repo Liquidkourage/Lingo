@@ -2,30 +2,36 @@ const REHEARSAL_BOT_COUNT = 20;
 const REHEARSAL_NAME_PREFIX = "Rehearsal ";
 
 const REHEARSAL_BOT_NAMES = [
+  "The Emperor's New Clone",
   "alex",
-  "sammy",
-  "jordan",
+  "Lady of the Night",
   "kayla",
+  "Captain Obvious",
   "mike04",
-  "nina",
-  "tyler",
+  "xXDarkLordXx",
   "ash",
-  "morgan",
-  "jake",
-  "riley",
-  "devon",
-  "casey",
-  "skylar",
-  "jamie",
+  "Sir Guessalot",
+  "nina",
+  "Bingo Betty",
+  "jordan",
+  "Not The Droids",
+  "sammy",
+  "Queen Bee",
+  "OneWordThatIsWayTooLong",
+  "Last Place Larry",
+  "tyler",
   "drew",
-  "harper",
-  "quinn",
-  "logan",
   "avery",
 ];
 
+const LEGACY_REHEARSAL_BOT_NAMES = [
+  "sammy", "jordan", "kayla", "mike04", "nina", "tyler", "ash", "morgan",
+  "jake", "riley", "devon", "casey", "skylar", "jamie", "drew", "harper",
+  "quinn", "logan", "avery", "alex",
+];
+
 const REHEARSAL_BOT_NAME_SET = new Set(
-  REHEARSAL_BOT_NAMES.map((name) => name.toLowerCase()),
+  [...REHEARSAL_BOT_NAMES, ...LEGACY_REHEARSAL_BOT_NAMES].map((name) => name.toLowerCase()),
 );
 
 function isRehearsalBotName(displayName) {
@@ -53,7 +59,7 @@ async function clearRehearsalBots(sessionId, client) {
     [
       sessionId,
       `${REHEARSAL_NAME_PREFIX}%`,
-      REHEARSAL_BOT_NAMES.map((name) => name.toLowerCase()),
+      [...REHEARSAL_BOT_NAME_SET],
     ],
   );
 }

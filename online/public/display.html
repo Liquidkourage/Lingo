@@ -2845,19 +2845,22 @@
     .stage[data-phase="guessing"] .player-name,
     .stage[data-phase="results"] .player-name,
     .stage[data-phase="ended"] .player-name {
-      font-size: clamp(0.92em, 18cqh, 1.55em);
+      font-size: var(--live-name-size, clamp(0.78em, 14cqh, 1.35em));
       font-weight: 900;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.03em;
+      width: 100%;
       max-width: 100%;
-      line-height: 1.02;
+      line-height: 1.08;
       flex: 0 0 auto;
       overflow: hidden;
       display: -webkit-box;
       -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
+      -webkit-line-clamp: 3;
       text-overflow: ellipsis;
       white-space: normal;
-      word-break: break-word;
+      word-break: normal;
+      overflow-wrap: anywhere;
+      text-wrap: balance;
     }
 
     .stage[data-phase="guessing"] .player-balls,
@@ -2877,20 +2880,20 @@
 
     .stage[data-live-rows="1"] .player-name,
     .stage[data-live-rows="2"] .player-name {
-      -webkit-line-clamp: 2;
-      font-size: clamp(1em, 36cqh, 1.7em);
+      -webkit-line-clamp: 3;
+      font-size: var(--live-name-size, clamp(0.85em, 16cqh, 1.45em));
     }
 
     .stage[data-card-layout="portrait"][data-phase="guessing"] .player-name,
     .stage[data-card-layout="portrait"][data-phase="results"] .player-name,
     .stage[data-card-layout="portrait"][data-phase="ended"] .player-name {
-      -webkit-line-clamp: 2;
+      -webkit-line-clamp: 3;
       white-space: normal;
-      overflow-wrap: break-word;
-      word-break: break-word;
+      overflow-wrap: anywhere;
+      word-break: normal;
       hyphens: none;
       letter-spacing: -0.03em;
-      font-size: clamp(16px, 22cqw, 44px);
+      font-size: var(--live-name-size, clamp(13px, 14cqw, 32px));
     }
 
     .stage[data-card-layout="portrait"][data-phase="guessing"] .player-balls,
@@ -4864,7 +4867,7 @@
         ? "landscape"
         : "";
     const LIVE_PLAYER_CARD_SKIN = "liquid";
-    const DEMO_CHAMPION = "alex";
+    const DEMO_CHAMPION = "The Emperor's New Clone";
     const LINGO_AMBASSADOR_ALIASES = new Set(["jeewee"]);
     const LINGO_AMBASSADOR_DISPLAY = "Jeewee";
     const LINGO_VILLAIN_ALIASES = new Set(["lee"]);
@@ -4872,12 +4875,13 @@
     let lastAwardAllBallsSeq = 0;
     const DEMO_BALL_TOTALS = [18, 12, 24, 6, 30, 9, 15, 21, 14, 27, 11, 19, 8, 22, 16, 13, 25, 10, 20, 7];
     const DEMO_PLAYER_NAMES = [
-      "alex", "sammy", "jordan", "kayla", "mike04",
-      "nina", "tyler", "ash", "morgan", "jake",
-      "riley", "devon", "casey", "skylar", "jamie",
-      "drew", "harper", "quinn", "logan", "avery",
-      "chris", "pat", "taylor", "cam", "reed",
-      "jules", "nico", "blake", "sasha", "evan",
+      "The Emperor's New Clone", "alex", "Lady of the Night", "kayla",
+      "Captain Obvious", "mike04", "xXDarkLordXx", "ash",
+      "Sir Guessalot", "nina", "Bingo Betty", "jordan",
+      "Not The Droids", "sammy", "Queen Bee", "OneWordThatIsWayTooLong",
+      "Last Place Larry", "tyler", "Supercalifragilisticexpiali", "drew",
+      "avery", "harper", "quinn", "logan", "casey",
+      "skylar", "jamie", "riley", "devon", "jake",
     ];
 
     function demoPlayerExtras(index) {
@@ -5899,6 +5903,18 @@
       return "0.52em";
     }
 
+    function liveNameFontSize(name) {
+      const text = String(name || "").trim();
+      const len = text.length;
+      const longest = text.split(/\s+/).reduce((max, word) => Math.max(max, word.length), 0);
+      const weight = Math.max(len, Math.round(longest * 1.7));
+      if (weight <= 10) return "clamp(16px, min(18cqw, 16cqh), 40px)";
+      if (weight <= 16) return "clamp(14px, min(15cqw, 14cqh), 32px)";
+      if (weight <= 24) return "clamp(12px, min(12cqw, 12cqh), 24px)";
+      if (weight <= 34) return "clamp(11px, min(10.5cqw, 11cqh), 20px)";
+      return "clamp(10px, min(9.5cqw, 10cqh), 17px)";
+    }
+
     function phaseCopy(phase, state) {
       const letter = (state.publicFirstLetter || "").charAt(0).toUpperCase();
       const roundNum = Number(state.roundNumber || 0);
@@ -6542,8 +6558,10 @@
       }
       if (phase === "idle") {
         nameEl.style.setProperty("--chip-name-size", chipNameSize(lobbyLabel));
+        nameEl.style.removeProperty("--live-name-size");
       } else {
         nameEl.style.removeProperty("--chip-name-size");
+        nameEl.style.setProperty("--live-name-size", liveNameFontSize(lobbyLabel));
       }
 
       let ballsEl = card.querySelector(".player-balls");
