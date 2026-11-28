@@ -112,7 +112,8 @@
   <div class="wrap">
     <h1>20-player rehearsal</h1>
     <p class="lede">
-      Seeds <strong>20 typical usernames</strong> only — no real phones. Bots join the lobby, then auto-submit legal guesses while guessing is open.
+      Seeds <strong>20 typical usernames</strong> only — no real phones. Bots join the lobby, then submit a mix of guesses while guessing is open:
+      some get the word, some miss, one is not a word, and a few stay silent so you can see every player-card state.
       Use with <a id="ledeHostLink" href="/host">host</a> and <a id="ledeDisplayLink" href="/display">display</a> open beside this panel. Use the same join code as the venue screen.
     </p>
 
@@ -147,7 +148,7 @@
       <h2>One-click setup</h2>
       <div class="row">
         <button id="setupBtn" class="good" type="button">Setup 20 bots + word + round 1</button>
-        <button id="submitBtn" class="secondary" type="button">Submit all guesses now</button>
+        <button id="submitBtn" class="secondary" type="button">Submit card-state mix now</button>
       </div>
       <div class="row" style="margin-top:8px;">
         <button id="autoOnBtn" class="secondary" type="button">Auto-guess on</button>
@@ -158,13 +159,25 @@
     </section>
 
     <section class="panel">
+      <h2>Player card states this mix shows</h2>
+      <ol class="steps">
+        <li><strong>Waiting</strong> — mike04, ash, Last Place Larry leave the round blank.</li>
+        <li><strong>Locked in</strong> — everyone else who missed with a legal word.</li>
+        <li><strong>Solved / first solver</strong> — The Emperor's New Clone and Lady of the Night guess the actual word. Emperor submits first.</li>
+        <li><strong>Not a word</strong> — Captain Obvious submits an illegal guess.</li>
+        <li><strong>Results marks</strong> — after Reveal results: pattern tiles, no guess, solved, and invalid.</li>
+        <li><strong>Champion</strong> — Emperor keeps the crown chrome when they are the session champion.</li>
+      </ol>
+    </section>
+
+    <section class="panel">
       <h2>Run-through checklist</h2>
       <ol class="steps">
         <li>Click <strong>Setup 20 bots…</strong> (session must be idle, or allow force reset).</li>
         <li>Open <strong><a id="stepDisplayLink" href="/display">/display</a></strong> fullscreen — lobby should show 20 names.</li>
         <li>Open <strong><a id="stepHostLink" href="/host">/host</a></strong> — run reveal / continue / balls as normal.</li>
-        <li>Bots lock in within a few seconds each guessing wave (auto-guess stays on).</li>
-        <li>Practice <strong>Reveal results</strong>, <strong>Continue</strong>, <strong>Reveal answer</strong>, pause timer.</li>
+        <li>Bots lock in a <strong>card-state mix</strong>: solvers, misses, one not-a-word, and a few no-guess so the display can show every phone state.</li>
+        <li>Practice <strong>Reveal results</strong>, <strong>Continue</strong>, <strong>Reveal answer</strong>, pause timer — check solved, locked, waiting, invalid, and no-guess cards.</li>
         <li>When done: <strong>Hard reset</strong> on host, then <strong>Clear bots</strong> here.</li>
       </ol>
       <p class="links">
@@ -376,7 +389,7 @@
         const r = payload.result || {};
         setStatus(
           els.actionStatus,
-          `Submitted ${r.submitted || 0} guesses (${r.skipped || 0} skipped). Phase: ${r.phase || '?'}.`,
+          `Submitted ${r.submitted || 0} guesses (${r.solved || 0} solves, ${r.illegal || 0} not-a-word, ${r.skipped || 0} skipped). Phase: ${r.phase || '?'}.`,
           true,
         );
       } catch (error) {

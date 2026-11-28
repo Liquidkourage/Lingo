@@ -2148,7 +2148,7 @@
       min-width: 0;
       min-height: 0;
       height: auto;
-      padding: 11% 6% 12%;
+      padding: 18% 7% 12%;
       border-radius: var(--phone-screen-r, 14px);
       overflow: hidden;
       background:
@@ -2360,7 +2360,12 @@
       color: #fff6e8;
       font-weight: 900;
       letter-spacing: -0.02em;
-      text-shadow: 0 2px 0 #000, 0 0 12px rgba(255, 220, 160, 0.25);
+      -webkit-text-stroke: 0.045em #05060a;
+      paint-order: stroke fill;
+      text-shadow:
+        0 2px 0 #000,
+        0 0 8px #000,
+        0 0 16px rgba(0, 0, 0, 0.9);
     }
 
     .stage[data-phase="guessing"] .player-card[data-card-skin="liquid"] .player-status,
@@ -3050,9 +3055,15 @@
     .stage[data-phase="guessing"] .player-name,
     .stage[data-phase="results"] .player-name,
     .stage[data-phase="ended"] .player-name {
-      font-size: var(--live-name-size, clamp(15px, 14cqh, 1.35em));
+      font-size: var(--live-name-size, clamp(16px, 15cqh, 1.45em));
       font-weight: 900;
       letter-spacing: -0.02em;
+      -webkit-text-stroke: 0.045em #05060a;
+      paint-order: stroke fill;
+      text-shadow:
+        0 2px 0 #000,
+        0 0 8px #000,
+        0 0 16px rgba(0, 0, 0, 0.85);
       width: 100%;
       max-width: 100%;
       line-height: 1.08;
@@ -3111,24 +3122,26 @@
     .stage[data-phase="results"] .player-card[data-phone="true"] .player-balls,
     .stage[data-phase="ended"] .player-card[data-phone="true"] .player-balls {
       position: absolute;
-      top: 0.14em;
-      right: 0.12em;
-      z-index: 6;
+      top: 5.4%;
+      right: 8.5%;
+      z-index: 9;
       flex: none;
       width: auto;
-      max-width: 44%;
+      max-width: 42%;
       height: auto;
       margin: 0;
-      padding: 0.12em 0.28em 0.14em;
-      font-size: 15px;
+      padding: 0.14em 0.3em 0.16em;
+      font-size: clamp(16px, 16cqw, 24px);
       line-height: 1;
       pointer-events: none;
       text-align: center;
-      color: #d9fbff;
-      text-shadow: 0 1px 0 #000, 0 0 8px rgba(0, 220, 255, 0.85);
-      background: rgba(0, 8, 18, 0.88);
+      color: #7af0ff;
+      text-shadow: 0 2px 0 #000, 0 0 10px rgba(0, 220, 255, 0.95);
+      background: rgba(0, 6, 14, 0.82);
       border-radius: 999px;
-      box-shadow: 0 0 0 1px rgba(217, 251, 255, 0.22);
+      box-shadow:
+        0 0 0 2px rgba(122, 240, 255, 0.95),
+        0 0 16px rgba(0, 220, 255, 0.65);
     }
 
     .stage[data-live-rows="1"] .player-name,
@@ -3567,12 +3580,12 @@
       position: relative;
       z-index: 1;
       margin: 0;
-      font-size: 0.56em;
+      font-size: 0.74em;
       font-weight: 800;
       line-height: 1.2;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.04em;
       text-transform: lowercase;
-      color: rgba(190, 228, 255, 0.92);
+      color: #e8f4ff;
       word-break: break-word;
     }
 
@@ -3742,7 +3755,7 @@
     }
 
     .stage[data-phase="idle"][data-lobby-has-players="true"] .idle-url {
-      font-size: 0.56em;
+      font-size: 0.7em;
       letter-spacing: 0.03em;
     }
 
@@ -4672,14 +4685,15 @@
     }
 
     .live-join-url {
-      margin: 0;
+      margin: 0.12em 0 0;
       max-width: 100%;
-      font-size: 0.42em;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      line-height: 1.15;
-      color: rgba(210, 228, 248, 0.88);
-      word-break: break-all;
+      font-size: 0.72em;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      line-height: 1.2;
+      color: #e8f4ff;
+      text-shadow: 0 1px 0 #000;
+      word-break: break-word;
     }
 
     .stage[data-phase="guessing"] .timer-panel,
@@ -6213,7 +6227,6 @@
         screen.className = "phone-screen";
         const movers = [...card.children].filter((node) => (
           node.classList.contains("player-name")
-          || node.classList.contains("player-balls")
           || node.classList.contains("player-status")
           || node.classList.contains("pattern-row")
           || node.classList.contains("pending-row")
@@ -6257,8 +6270,8 @@
       const width = nameEl.clientWidth;
       const height = nameEl.clientHeight;
       if (width < 12 || height < 8) return;
-      const preferredMin = 15;
-      const hardMin = 12;
+      const preferredMin = 16;
+      const hardMin = 14;
       const maxSize = Math.min(28, Math.max(preferredMin, Math.min(width * 0.22, height * 0.42)));
       const wordCount = text.split(/\s+/).filter(Boolean).length;
       const heightLines = Math.max(1, Math.floor(height / (hardMin * 1.12)));
@@ -7007,10 +7020,11 @@
         if (!ballsEl) {
           ballsEl = document.createElement("div");
           ballsEl.className = "player-balls";
-          body.insertBefore(ballsEl, body.firstChild);
         }
-        if (ballsEl.parentElement !== body) {
-          body.insertBefore(ballsEl, body.firstChild);
+        const ballsParent = card.dataset.phone === "true" ? card : body;
+        if (ballsEl.parentElement !== ballsParent) {
+          if (ballsParent === card) card.appendChild(ballsEl);
+          else body.insertBefore(ballsEl, body.firstChild);
         }
         const ballTotal = displayPlayerBallsPublic(player);
         ballsEl.textContent = formatPlayerBalls(ballTotal);

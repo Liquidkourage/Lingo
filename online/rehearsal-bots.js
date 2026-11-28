@@ -41,11 +41,92 @@ function isRehearsalBotName(displayName) {
   return REHEARSAL_BOT_NAME_SET.has(name.toLowerCase());
 }
 
-async function pickBotGuess(client) {
+const REHEARSAL_ILLEGAL_GUESS = "XQZJK";
+
+function rehearsalBotIndex(displayName) {
+  const key = String(displayName || "").trim().toLowerCase();
+  return REHEARSAL_BOT_NAMES.findIndex((name) => name.toLowerCase() === key);
+}
+
+function rehearsalBotRole(displayName) {
+  const index = rehearsalBotIndex(displayName);
+  if (index === 0 || index === 2) return "solve";
+  if (index === 4) return "illegal";
+  if (index === 5 || index === 7 || index === 16) return "skip";
+  return "random";
+}
+
+async function pickBotGuess(client, currentWord = "") {
+  const answer = String(currentWord || "").trim().toUpperCase();
   const result = await client.query(
-    `select word from words order by random() limit 1`,
+    `select word from words
+     where ($1 = '' or upper(word) <> $1)
+     order by random()
+     limit 1`,
+    [answer],
   );
-  return result.rows[0]?.word || "TYPEO";
+  return result.rows[0]?.word || "CRANE";
+}
+
+async function writeBotGuess(client, {
+  sessionId,
+  displayName,
+  guess,
+  round,
+  normalizeDisplayName,
+  normalizePlayerKey,
+}) {
+  const name = normalizeDisplayName(displayName);
+  await client.query(
+    `insert into players (
+       session_id,
+       display_name,
+       normalized_display_name,
+       current_guess,
+       round_number,
+       first_letter,
+       submitted_at,
+       updated_at
+     )
+     values ($1, $2, $3, $4, $5, $6, now(), now())
+     on conflict (session_id, normalized_display_name)
+     do update set
+       display_name = excluded.display_name,
+       current_guess = excluded.current_guess,
+       round_number = excluded.round_number,
+       first_letter = excluded.first_letter,
+       submitted_at = now(),
+       updated_at = now()`,
+    [
+      sessionId,
+      name,
+      normalizePlayerKey(name),
+      guess,
+      round,
+      guess.charAt(0).toUpperCase(),
+    ],
+  );
+
+  const playerRow = await client.query(
+    `select id from players
+     where session_id = $1
+       and normalized_display_name = $2`,
+    [sessionId, normalizePlayerKey(name)],
+  );
+  const playerId = playerRow.rows[0]?.id;
+  if (playerId) {
+    await client.query(
+      `insert into guess_submissions (
+         session_id,
+         player_id,
+         round_number,
+         guess,
+         submitted_at
+       )
+       values ($1, $2, $3, $4, now())`,
+      [sessionId, playerId, round, guess],
+    );
+  }
 }
 
 async function clearRehearsalBots(sessionId, client) {
@@ -93,10 +174,15 @@ async function submitRehearsalBotGuesses({
 
   const round = Number(state.round_number || 0);
   const players = await listPlayers(state.session_id, client);
-  const bots = players.filter((player) => isRehearsalBotName(player.displayName));
+  const bots = players
+    .filter((player) => isRehearsalBotName(player.displayName))
+    .sort((a, b) => rehearsalBotIndex(a.displayName) - rehearsalBotIndex(b.displayName));
 
+  const answer = String(state.current_word || "").trim().toUpperCase();
   let submitted = 0;
   let skipped = 0;
+  let solved = 0;
+  let illegal = 0;
 
   for (const player of bots) {
     if (player.solvedCurrentWord) {
@@ -108,64 +194,35 @@ async function submitRehearsalBotGuesses({
       continue;
     }
 
-    const guess = await pickBotGuess(client);
-    if (!(await isLegalWord(client, guess))) {
+    const role = rehearsalBotRole(player.displayName);
+    if (role === "skip") {
       skipped += 1;
       continue;
     }
 
-    const displayName = normalizeDisplayName(player.displayName);
-    await client.query(
-      `insert into players (
-         session_id,
-         display_name,
-         normalized_display_name,
-         current_guess,
-         round_number,
-         first_letter,
-         submitted_at,
-         updated_at
-       )
-       values ($1, $2, $3, $4, $5, $6, now(), now())
-       on conflict (session_id, normalized_display_name)
-       do update set
-         display_name = excluded.display_name,
-         current_guess = excluded.current_guess,
-         round_number = excluded.round_number,
-         first_letter = excluded.first_letter,
-         submitted_at = now(),
-         updated_at = now()`,
-      [
-        state.session_id,
-        displayName,
-        normalizePlayerKey(displayName),
-        guess,
-        round,
-        guess.charAt(0).toUpperCase(),
-      ],
-    );
-
-    const playerRow = await client.query(
-      `select id from players
-       where session_id = $1
-         and normalized_display_name = $2`,
-      [state.session_id, normalizePlayerKey(displayName)],
-    );
-    const playerId = playerRow.rows[0]?.id;
-    if (playerId) {
-      await client.query(
-        `insert into guess_submissions (
-           session_id,
-           player_id,
-           round_number,
-           guess,
-           submitted_at
-         )
-         values ($1, $2, $3, $4, now())`,
-        [state.session_id, playerId, round, guess],
-      );
+    let guess = "";
+    if (role === "solve" && answer) {
+      guess = answer;
+      solved += 1;
+    } else if (role === "illegal") {
+      guess = REHEARSAL_ILLEGAL_GUESS;
+      illegal += 1;
+    } else {
+      guess = await pickBotGuess(client, answer);
+      if (!(await isLegalWord(client, guess))) {
+        skipped += 1;
+        continue;
+      }
     }
 
+    await writeBotGuess(client, {
+      sessionId: state.session_id,
+      displayName: player.displayName,
+      guess,
+      round,
+      normalizeDisplayName,
+      normalizePlayerKey,
+    });
     submitted += 1;
   }
 
@@ -177,6 +234,8 @@ async function submitRehearsalBotGuesses({
   return {
     submitted,
     skipped,
+    solved,
+    illegal,
     botCount: bots.length,
     phase: nextState.phase,
     autoRevealTriggered: submitted > 0 && nextState.phase !== "guessing",
