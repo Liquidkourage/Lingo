@@ -55,7 +55,7 @@
       --live-board-pad: 0.28em;
       --live-chrome-stack-gap: var(--live-v-gap);
       /* Keep Round/Balls glow clear of the player tray (bevel casts ~12–22px). */
-      --live-chrome-board-gap: max(1.6em, 3.2cqh);
+      --live-chrome-board-gap: max(0.85em, 1.6cqh);
       --live-board-bottom-inset: 2px;
       --live-card-width: min(100%, 9.2em);
       --live-card-min-height: 2.85em;
@@ -1116,8 +1116,8 @@
     .stage[data-card-layout="portrait"][data-phase="ended"] {
       --live-tile-size: 2.55em;
       --live-tile-font: 1.7em;
-      --live-logo-reserve: 8%;
-      --live-chrome-board-gap: max(1.1em, 2.2cqh);
+      --live-logo-reserve: 4.4%;
+      --live-chrome-board-gap: max(0.45em, 0.85cqh);
     }
 
     .live-chrome {
@@ -1145,6 +1145,8 @@
     .stage[data-phase="guessing"] .live-score-rail,
     .stage[data-phase="results"] .live-score-rail,
     .stage[data-phase="ended"] .live-score-rail {
+      align-self: start;
+      margin-top: -2.15em;
       transform: var(--live-rake-left) !important;
       transform-origin: 100% 55% !important;
     }
@@ -1164,6 +1166,7 @@
     .stage[data-phase="guessing"] .live-center,
     .stage[data-phase="results"] .live-center,
     .stage[data-phase="ended"] .live-center {
+      margin-top: -0.85em;
       transform: var(--live-rake-center);
       transform-origin: 50% 100%;
     }
@@ -1183,6 +1186,8 @@
     .stage[data-phase="guessing"] .live-stats-rail,
     .stage[data-phase="results"] .live-stats-rail,
     .stage[data-phase="ended"] .live-stats-rail {
+      align-self: start;
+      margin-top: -2.15em;
       transform: var(--live-rake-right) !important;
       transform-origin: 0% 55% !important;
     }
@@ -2360,12 +2365,8 @@
       color: #fff6e8;
       font-weight: 900;
       letter-spacing: -0.02em;
-      -webkit-text-stroke: 0.045em #05060a;
-      paint-order: stroke fill;
-      text-shadow:
-        0 2px 0 #000,
-        0 0 8px #000,
-        0 0 16px rgba(0, 0, 0, 0.9);
+      -webkit-text-stroke: 0;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
     }
 
     .stage[data-phase="guessing"] .player-card[data-card-skin="liquid"] .player-status,
@@ -2794,7 +2795,7 @@
     .stage[data-phase="results"] .player-card[data-status="locked"] .player-name,
     .stage[data-phase="ended"] .player-card[data-status="locked"] .player-name {
       color: var(--show-gold-hot);
-      text-shadow: 0 2px 0 #000, 0 0 16px rgba(255, 204, 0, 0.85);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
     }
 
     .stage[data-phase="guessing"] .player-card[data-card-tone="solved"],
@@ -3058,12 +3059,8 @@
       font-size: var(--live-name-size, clamp(16px, 15cqh, 1.45em));
       font-weight: 900;
       letter-spacing: -0.02em;
-      -webkit-text-stroke: 0.045em #05060a;
-      paint-order: stroke fill;
-      text-shadow:
-        0 2px 0 #000,
-        0 0 8px #000,
-        0 0 16px rgba(0, 0, 0, 0.85);
+      -webkit-text-stroke: 0;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
       width: 100%;
       max-width: 100%;
       line-height: 1.08;
@@ -4614,9 +4611,9 @@
       position: relative;
       flex-direction: column;
       align-items: center;
-      gap: 0.14em;
+      gap: 0.08em;
       width: 100%;
-      padding: 0.38em 0.26em 0.36em;
+      padding: 0.28em 0.22em 0.26em;
       border: 4px solid var(--show-gold);
       border-radius: 0.28em;
       background: var(--live-glass);
@@ -4670,7 +4667,7 @@
     }
 
     .live-join-qr-shell {
-      width: min(100%, 7.1em);
+      width: min(100%, 5.55em);
       height: auto;
       aspect-ratio: 1;
       padding: 0.2em;
