@@ -1116,8 +1116,8 @@
     .stage[data-card-layout="portrait"][data-phase="ended"] {
       --live-tile-size: 2.55em;
       --live-tile-font: 1.7em;
-      --live-logo-reserve: 4.4%;
-      --live-chrome-board-gap: max(0.45em, 0.85cqh);
+      --live-logo-reserve: 8%;
+      --live-chrome-board-gap: max(0.7em, 1.3cqh);
     }
 
     .live-chrome {
@@ -1166,7 +1166,7 @@
     .stage[data-phase="guessing"] .live-center,
     .stage[data-phase="results"] .live-center,
     .stage[data-phase="ended"] .live-center {
-      margin-top: -0.85em;
+      margin-top: 0;
       transform: var(--live-rake-center);
       transform-origin: 50% 100%;
     }
@@ -1444,14 +1444,14 @@
     .stage[data-phase="guessing"] .logo-wrap,
     .stage[data-phase="results"] .logo-wrap,
     .stage[data-phase="ended"] .logo-wrap {
-      top: 1.15%;
-      width: 28%;
+      top: 0.45%;
+      width: 24%;
     }
 
     .stage[data-phase="guessing"] .lingo-logo,
     .stage[data-phase="results"] .lingo-logo,
     .stage[data-phase="ended"] .lingo-logo {
-      transform: translateY(-4%);
+      transform: translateY(-10%);
       animation: logo-showcase-compact 4.2s ease-in-out infinite;
     }
 
@@ -3063,7 +3063,7 @@
       text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
       width: 100%;
       max-width: 100%;
-      line-height: 1.08;
+      line-height: 1.25;
       flex: 1 1 auto;
       display: flex;
       align-items: flex-start;
@@ -3072,6 +3072,7 @@
       overflow: hidden;
       min-height: 0;
       margin-top: 0.08em;
+      padding-bottom: 0.18em;
     }
 
     .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-name,
@@ -3099,6 +3100,8 @@
       hyphens: none;
       text-wrap: pretty;
       overflow: hidden;
+      line-height: 1.25;
+      padding-bottom: 0.12em;
     }
 
     .stage[data-phase="guessing"] .player-balls,
@@ -6366,7 +6369,7 @@
       if (lines <= 1) {
         return measureEl.scrollWidth > boxEl.clientWidth + 1;
       }
-      const maxH = Math.min(boxEl.clientHeight, size * 1.12 * lines) + 2;
+      const maxH = Math.min(boxEl.clientHeight, size * 1.28 * lines) + 2;
       return measureEl.scrollHeight > maxH + 1 || measureEl.scrollWidth > boxEl.clientWidth + 1;
     }
 
@@ -6382,7 +6385,7 @@
       const hardMin = 14;
       const maxSize = Math.min(28, Math.max(preferredMin, Math.min(width * 0.22, height * 0.42)));
       const wordCount = text.split(/\s+/).filter(Boolean).length;
-      const heightLines = Math.max(1, Math.floor(height / (hardMin * 1.12)));
+      const heightLines = Math.max(1, Math.floor(height / (hardMin * 1.28)));
       const maxLines = Math.max(1, Math.min(wordCount === 1 ? 1 : 3, heightLines));
       const apply = (px, lines) => {
         nameEl.style.setProperty("--live-name-size", `${px.toFixed(1)}px`);
