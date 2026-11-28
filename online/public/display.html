@@ -402,11 +402,11 @@
 
     .player-ambassador-badge {
       position: absolute;
-      top: 0.06em;
+      top: 0.08em;
       right: 0.08em;
-      width: 1em;
-      height: 1em;
-      z-index: 3;
+      width: clamp(26px, min(24cqw, 26cqh), 56px);
+      height: clamp(26px, min(24cqw, 26cqh), 56px);
+      z-index: 5;
       pointer-events: none;
       filter: drop-shadow(0 1px 0 #000) drop-shadow(0 0 8px rgba(0, 212, 255, 0.65));
       animation: ambassador-badge-float 3.2s ease-in-out infinite;
@@ -2019,13 +2019,13 @@
       min-width: 0;
       min-height: 0;
       height: 100%;
-      padding: 0.22em 0.4em;
+      padding: 0.42em 0.38em 0.36em;
       box-sizing: border-box;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      gap: 0.08em;
+      justify-content: space-between;
+      gap: 0.1em;
       overflow: hidden;
       font-size: calc(1em * var(--live-card-scale, 1));
       container-type: size;
@@ -2199,9 +2199,9 @@
     .player-crown {
       position: absolute;
       top: 0.08em;
-      left: 0.1em;
-      width: 1.05em;
-      height: 1.05em;
+      left: 0.08em;
+      width: clamp(28px, min(28cqw, 30cqh), 64px);
+      height: clamp(28px, min(28cqw, 30cqh), 64px);
       z-index: 5;
       filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 8px rgba(255, 204, 0, 0.55));
       pointer-events: none;
@@ -2269,7 +2269,7 @@
     .player-card[data-monarch="true"] .player-name {
       color: var(--show-gold-hot) !important;
       text-shadow: 0 2px 0 #000, 0 0 16px rgba(255, 204, 0, 0.85) !important;
-      padding-left: 0.85em;
+      padding-left: 0;
     }
 
     .stage[data-phase="idle"] .player-card[data-monarch="true"] {
@@ -2290,14 +2290,14 @@
 
     .stage[data-phase="idle"] .player-card[data-monarch="true"] .player-crown {
       top: 0.04em;
-      left: 0.08em;
-      width: 0.95em;
-      height: 0.95em;
+      left: 0.06em;
+      width: clamp(18px, 1.35em, 28px);
+      height: clamp(18px, 1.35em, 28px);
     }
 
     .stage[data-phase="idle"] .player-card[data-monarch="true"] .player-name {
       color: var(--show-gold-hot) !important;
-      padding-left: 0.75em;
+      padding-left: 0;
       -webkit-line-clamp: 1;
       font-size: var(--chip-name-size, 0.8em) !important;
     }
@@ -2309,11 +2309,15 @@
       letter-spacing: 0.08em;
     }
 
-    .stage[data-card-layout="portrait"][data-phase="guessing"] .player-champion-kicker,
-    .stage[data-card-layout="portrait"][data-phase="results"] .player-champion-kicker,
-    .stage[data-card-layout="portrait"][data-phase="ended"] .player-champion-kicker {
-      font-size: clamp(8px, 8cqw, 12px);
-      letter-spacing: 0.04em;
+    .stage[data-phase="guessing"] .player-champion-kicker,
+    .stage[data-phase="results"] .player-champion-kicker,
+    .stage[data-phase="ended"] .player-champion-kicker,
+    .stage[data-phase="guessing"] .player-ambassador-kicker,
+    .stage[data-phase="results"] .player-ambassador-kicker,
+    .stage[data-phase="ended"] .player-ambassador-kicker,
+    .stage[data-phase="idle"] .player-champion-kicker,
+    .stage[data-phase="idle"] .player-ambassador-kicker {
+      display: none;
     }
 
     .stage[data-phase="guessing"] .player-card[data-monarch="true"],
@@ -2841,7 +2845,7 @@
     .stage[data-phase="guessing"] .player-name,
     .stage[data-phase="results"] .player-name,
     .stage[data-phase="ended"] .player-name {
-      font-size: clamp(0.92em, 32cqh, 1.55em);
+      font-size: clamp(0.92em, 18cqh, 1.55em);
       font-weight: 900;
       letter-spacing: -0.02em;
       max-width: 100%;
@@ -2859,12 +2863,16 @@
     .stage[data-phase="guessing"] .player-balls,
     .stage[data-phase="results"] .player-balls,
     .stage[data-phase="ended"] .player-balls {
-      font-size: clamp(0.95em, 34cqh, 1.55em);
+      font-size: clamp(1.05em, 28cqh, 1.85em);
       font-weight: 900;
       letter-spacing: 0.02em;
       line-height: 0.95;
-      flex: 0 0 auto;
-      margin-top: 0.02em;
+      flex: 1 1 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 0;
+      min-height: 0;
     }
 
     .stage[data-live-rows="1"] .player-name,
@@ -2900,26 +2908,32 @@
     .stage[data-phase="guessing"] .player-status,
     .stage[data-phase="results"] .player-status,
     .stage[data-phase="ended"] .player-status {
-      font-size: 0.58em;
+      font-size: 0.52em;
       font-weight: 800;
       line-height: 1.12;
-      margin-top: 0.08em;
-      white-space: normal;
+      margin-top: 0;
+      white-space: nowrap;
       text-align: center;
-      flex: 0 1 auto;
+      flex: 0 0 auto;
       min-height: 0;
       max-width: 100%;
       overflow: hidden;
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
       text-overflow: ellipsis;
+    }
+
+    .stage[data-phase="guessing"] .player-status:empty,
+    .stage[data-phase="results"] .player-status:empty,
+    .stage[data-phase="ended"] .player-status:empty {
+      display: none;
     }
 
     .stage[data-phase="results"] .pattern-row.reveal-letter-row,
     .stage[data-phase="ended"] .pattern-row.reveal-letter-row {
-      flex: 1 1 auto;
+      flex: 0 0 auto;
       min-height: 0;
+      width: 100%;
+      margin-top: auto;
+      align-items: stretch;
     }
 
     .board-header-kicker {
@@ -4145,10 +4159,31 @@
     .stage[data-phase="guessing"] .pattern-cell,
     .stage[data-phase="results"] .pattern-cell,
     .stage[data-phase="ended"] .pattern-cell {
-      width: 0.58em;
-      height: 0.58em;
+      width: clamp(18px, 14cqw, 36px);
+      height: clamp(18px, 14cqw, 36px);
       min-width: 0;
       min-height: 0;
+      border-radius: 0.18em;
+    }
+
+    .stage[data-card-layout="portrait"][data-phase="results"] .pattern-cell,
+    .stage[data-card-layout="portrait"][data-phase="ended"] .pattern-cell {
+      width: clamp(26px, 20cqw, 52px);
+      height: clamp(26px, 20cqw, 52px);
+    }
+
+    .pattern-symbol {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 72%;
+      height: 72%;
+    }
+
+    .pattern-symbol svg {
+      display: block;
+      width: 100%;
+      height: 100%;
     }
 
     .pattern-letter {
@@ -4186,6 +4221,22 @@
       background: #6a1830;
       border-color: var(--show-red);
       box-shadow: 0 0 18px rgba(255, 34, 68, 0.82);
+    }
+
+    .stage[data-phase="results"] .pattern-symbol,
+    .stage[data-phase="ended"] .pattern-symbol,
+    .stage[data-phase="guessing"] .pattern-symbol {
+      color: rgba(8, 20, 12, 0.92);
+    }
+
+    .stage[data-phase="results"] .pattern-cell[data-mark="?"] .pattern-symbol,
+    .stage[data-phase="ended"] .pattern-cell[data-mark="?"] .pattern-symbol {
+      color: rgba(40, 28, 0, 0.92);
+    }
+
+    .stage[data-phase="results"] .pattern-cell[data-mark="/"] .pattern-symbol,
+    .stage[data-phase="ended"] .pattern-cell[data-mark="/"] .pattern-symbol {
+      color: #ffe4ea;
     }
 
     .stage[data-live-density="lg"] .pattern-cell,
@@ -6228,6 +6279,17 @@
       return String(Math.max(0, Number(balls || 0)));
     }
 
+    function compactLiveStatus(text) {
+      const raw = String(text || "").trim();
+      if (raw === "Waiting for guess") return "Waiting";
+      if (raw === "Locked in") return "Locked";
+      if (raw === "Congratulations!") return "Solved";
+      if (raw === "No guess this round") return "No guess";
+      if (raw === "Not a word…") return "Not a word";
+      if (raw === "Round result") return "";
+      return raw;
+    }
+
     function playerBallsAriaLabel(balls) {
       const total = Math.max(0, Number(balls || 0));
       return `${total} ball${total === 1 ? "" : "s"}`;
@@ -6515,14 +6577,14 @@
       }
       statusEl.classList.toggle(
         "is-redundant",
-        showRevealBoxes && player.statusText === "Round result",
+        showRevealBoxes,
       );
       if (phase === "idle") {
         statusEl.textContent = "In lobby";
-      } else if (showRevealBoxes && player.statusText === "Round result") {
+      } else if (showRevealBoxes) {
         statusEl.textContent = "";
       } else {
-        statusEl.textContent = player.statusText || "";
+        statusEl.textContent = compactLiveStatus(player.statusText);
       }
 
       const existingPattern = card.querySelector(".pattern-row.reveal-letter-row");
@@ -6651,6 +6713,16 @@
       return "Unknown";
     }
 
+    function patternMarkIcon(mark) {
+      if (mark === "!") {
+        return `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5 10 18 19 6"/></svg>`;
+      }
+      if (mark === "?") {
+        return `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="3.4"/></svg>`;
+      }
+      return `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" d="M6 6 18 18M18 6 6 18"/></svg>`;
+    }
+
     function renderRevealPatternBoxes(pattern, options = {}) {
       const row = document.createElement("div");
       row.className = `pattern-row reveal-letter-row${options.animate ? " is-revealing" : ""}`;
@@ -6665,7 +6737,7 @@
         cell.setAttribute("aria-label", patternMarkAriaLabel(mark));
         const symbol = document.createElement("span");
         symbol.className = "pattern-symbol";
-        symbol.textContent = TypeoShow.patternSymbol(mark || "/");
+        symbol.innerHTML = patternMarkIcon(mark || "/");
         cell.appendChild(symbol);
         row.appendChild(cell);
       });
