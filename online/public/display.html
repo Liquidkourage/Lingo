@@ -3120,32 +3120,72 @@
     .stage[data-phase="results"] .player-card[data-phone="true"] .player-balls,
     .stage[data-phase="ended"] .player-card[data-phone="true"] .player-balls {
       position: absolute;
-      top: 5.4%;
-      right: 7.5%;
+      top: 4.8%;
+      right: 6.6%;
       z-index: 9;
       box-sizing: border-box;
+      display: grid;
+      place-items: center;
       flex: none;
-      width: max-content;
-      min-width: 2.35em;
+      width: clamp(28px, 28cqw, 44px);
+      height: clamp(28px, 28cqw, 44px);
+      min-width: clamp(28px, 28cqw, 44px);
+      min-height: clamp(28px, 28cqw, 44px);
       max-width: none;
-      height: auto;
       margin: 0;
-      padding: 0.12em 0.22em 0.14em;
-      font-size: clamp(13px, 12cqw, 20px);
+      padding: 0;
+      border-radius: 50%;
+      font-size: clamp(11px, 11cqw, 16px);
       font-variant-numeric: tabular-nums;
+      font-weight: 900;
       letter-spacing: 0;
       line-height: 1;
       white-space: nowrap;
-      overflow: visible;
+      overflow: hidden;
       pointer-events: none;
       text-align: center;
-      color: #7af0ff;
-      text-shadow: 0 2px 0 #000, 0 0 10px rgba(0, 220, 255, 0.95);
-      background: rgba(0, 6, 14, 0.82);
-      border-radius: 999px;
+      color: #14110a !important;
+      text-shadow: none !important;
+      background:
+        radial-gradient(circle at 32% 26%, #fff8c4 0%, #ffd54a 34%, #e8b000 68%, #a67800 100%);
       box-shadow:
-        0 0 0 2px rgba(122, 240, 255, 0.95),
-        0 0 16px rgba(0, 220, 255, 0.65);
+        0 0 0 1px #8a6400,
+        0 2px 3px rgba(0, 0, 0, 0.55),
+        inset 0 -3px 5px rgba(90, 45, 0, 0.4),
+        0 0 10px rgba(255, 200, 40, 0.35);
+    }
+
+    .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-balls::before,
+    .stage[data-phase="results"] .player-card[data-phone="true"] .player-balls::before,
+    .stage[data-phase="ended"] .player-card[data-phone="true"] .player-balls::before {
+      content: "";
+      position: absolute;
+      inset: 16%;
+      border-radius: 50%;
+      background: #f7f4ea;
+      box-shadow: inset 0 0 0 1px #d4ccb8;
+      z-index: 0;
+    }
+
+    .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-balls::after,
+    .stage[data-phase="results"] .player-card[data-phone="true"] .player-balls::after,
+    .stage[data-phase="ended"] .player-card[data-phone="true"] .player-balls::after {
+      content: "";
+      position: absolute;
+      left: 16%;
+      top: 10%;
+      width: 38%;
+      height: 22%;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.72);
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .player-balls-n {
+      position: relative;
+      z-index: 2;
+      font-variant-numeric: tabular-nums;
     }
 
     .stage[data-live-rows="1"] .player-name,
@@ -6799,6 +6839,19 @@
       return String(Math.max(0, Number(balls || 0)));
     }
 
+    function setPlayerBallsFace(el, balls) {
+      const value = formatPlayerBalls(balls);
+      let face = el.querySelector(".player-balls-n");
+      if (!face) {
+        el.textContent = "";
+        face = document.createElement("span");
+        face.className = "player-balls-n";
+        el.appendChild(face);
+      }
+      face.textContent = value;
+      el.setAttribute("aria-label", playerBallsAriaLabel(balls));
+    }
+
     function compactLiveStatus(text) {
       const raw = String(text || "").trim();
       if (raw === "Waiting for guess") return "Waiting";
@@ -7095,8 +7148,7 @@
           else body.insertBefore(ballsEl, body.firstChild);
         }
         const ballTotal = displayPlayerBallsPublic(player);
-        ballsEl.textContent = formatPlayerBalls(ballTotal);
-        ballsEl.setAttribute("aria-label", playerBallsAriaLabel(ballTotal));
+        setPlayerBallsFace(ballsEl, ballTotal);
       } else if (ballsEl) {
         ballsEl.remove();
       }
@@ -7282,8 +7334,7 @@
         const player = byName.get(String(nameEl.textContent || "").toLowerCase());
         if (!player) return;
         const ballTotal = displayPlayerBallsPublic(player);
-        ballsEl.textContent = formatPlayerBalls(ballTotal);
-        ballsEl.setAttribute("aria-label", playerBallsAriaLabel(ballTotal));
+        setPlayerBallsFace(ballsEl, ballTotal);
       });
     }
 
