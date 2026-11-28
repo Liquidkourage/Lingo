@@ -2035,8 +2035,8 @@
     .stage[data-phase="guessing"] .player-card[data-phone="true"],
     .stage[data-phase="results"] .player-card[data-phone="true"],
     .stage[data-phase="ended"] .player-card[data-phone="true"] {
-      padding: 0.7em 0.38em 0.58em;
-      border-radius: 1.65em;
+      padding: 0.52em 0.28em 0.42em;
+      border-radius: 1.45em;
       background:
         linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, transparent 16%),
         linear-gradient(90deg, rgba(255, 255, 255, 0.08) 0%, transparent 8%, transparent 92%, rgba(0, 0, 0, 0.28) 100%),
@@ -2057,9 +2057,9 @@
     }
 
     .phone-island {
-      top: 0.28em;
-      width: 28%;
-      height: 0.44em;
+      top: 0.16em;
+      width: 18%;
+      height: 0.3em;
       border-radius: 999px;
       background: #050508;
       box-shadow:
@@ -2097,9 +2097,9 @@
     }
 
     .phone-home {
-      bottom: 0.22em;
-      width: 30%;
-      height: 0.15em;
+      bottom: 0.14em;
+      width: 28%;
+      height: 0.12em;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.34);
       box-shadow: 0 0 6px rgba(255, 255, 255, 0.12);
@@ -2141,8 +2141,9 @@
       min-width: 0;
       min-height: 0;
       height: 100%;
-      padding: 1.05em 0.22em 0.72em;
-      border-radius: 1.12em;
+      padding: 0.78em 0.12em 0.95em;
+      border-radius: 0.95em;
+      justify-content: center;
       overflow: hidden;
       background: rgba(4, 8, 16, 0.22);
       box-shadow:
@@ -2193,7 +2194,7 @@
         linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, transparent 16%),
         linear-gradient(90deg, rgba(255, 255, 255, 0.08) 0%, transparent 8%, transparent 92%, rgba(0, 0, 0, 0.28) 100%),
         linear-gradient(165deg, #4a4e5a 0%, #24262e 22%, #12141a 58%, #0a0b10 82%, #1c1e26 100%);
-      border-radius: 1.65em;
+      border-radius: 1.45em;
     }
 
     .stage[data-phase="guessing"] .player-card[data-phone="true"][data-card-skin="liquid"]::before,
@@ -2202,8 +2203,8 @@
     .stage[data-phase="guessing"] .player-card[data-phone="true"][data-card-skin="liquid"]::after,
     .stage[data-phase="results"] .player-card[data-phone="true"][data-card-skin="liquid"]::after,
     .stage[data-phase="ended"] .player-card[data-phone="true"][data-card-skin="liquid"]::after {
-      inset: 0.58em 0.32em 0.48em;
-      border-radius: 1.12em;
+      inset: 0.42em 0.24em 0.34em;
+      border-radius: 0.95em;
     }
 
     .stage[data-phase="guessing"] .player-card[data-card-skin="liquid"]::before,
@@ -3022,16 +3023,16 @@
     .stage[data-phase="ended"] .player-name-text {
       display: -webkit-box;
       -webkit-box-orient: vertical;
-      -webkit-line-clamp: 3;
+      -webkit-line-clamp: 2;
       width: 100%;
       max-width: 100%;
       text-align: center;
       text-overflow: ellipsis;
       white-space: normal;
       word-break: normal;
-      overflow-wrap: break-word;
+      overflow-wrap: normal;
       hyphens: none;
-      text-wrap: balance;
+      text-wrap: pretty;
       overflow: hidden;
     }
 
@@ -3054,20 +3055,24 @@
     .stage[data-phase="results"] .player-card[data-phone="true"] .player-balls,
     .stage[data-phase="ended"] .player-card[data-phone="true"] .player-balls {
       position: absolute;
-      top: 0.2em;
-      right: 0.28em;
-      z-index: 7;
+      top: 0;
+      right: 0;
+      z-index: 6;
       flex: none;
       width: auto;
+      max-width: 44%;
       height: auto;
       margin: 0;
-      padding: 0.05em 0.22em 0.06em;
-      font-size: clamp(15px, 11.5cqw, 18px);
+      padding: 0.14em 0.24em 0.16em;
+      font-size: 15px;
       line-height: 1;
       pointer-events: none;
-      text-align: right;
-      background: rgba(0, 0, 0, 0.48);
-      border-radius: 999px;
+      text-align: center;
+      color: #d9fbff;
+      text-shadow: 0 1px 0 #000, 0 0 8px rgba(0, 220, 255, 0.85);
+      background: rgba(0, 8, 18, 0.88);
+      border-radius: 0 0.55em 0 0.7em;
+      box-shadow: none;
     }
 
     .stage[data-live-rows="1"] .player-name,
@@ -3081,12 +3086,6 @@
       letter-spacing: -0.02em;
       text-align: center;
       font-size: var(--live-name-size, clamp(15px, 14cqw, 32px));
-    }
-
-    .stage[data-card-layout="portrait"][data-phase="guessing"] .player-card[data-phone="true"] .player-balls,
-    .stage[data-card-layout="portrait"][data-phase="results"] .player-card[data-phone="true"] .player-balls,
-    .stage[data-card-layout="portrait"][data-phase="ended"] .player-card[data-phone="true"] .player-balls {
-      font-size: clamp(15px, 11.5cqw, 18px);
     }
 
     .stage[data-card-layout="portrait"][data-phase="guessing"] .player-status,
@@ -3113,12 +3112,31 @@
 
     .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-status,
     .stage[data-phase="results"] .player-card[data-phone="true"] .player-status,
-    .stage[data-phase="ended"] .player-card[data-phone="true"] .player-status,
+    .stage[data-phase="ended"] .player-card[data-phone="true"] .player-status {
+      position: absolute;
+      left: 0.06em;
+      right: 0.06em;
+      bottom: 0.34em;
+      z-index: 2;
+      flex: none;
+      margin-top: 0;
+      width: auto;
+      font-size: 10px;
+      letter-spacing: 0.05em;
+      overflow: visible;
+      text-overflow: clip;
+    }
+
     .stage[data-phase="results"] .player-card[data-phone="true"] .pattern-row,
     .stage[data-phase="ended"] .player-card[data-phone="true"] .pattern-row {
-      position: relative;
-      z-index: 1;
-      margin-top: auto;
+      position: absolute;
+      left: 0.08em;
+      right: 0.08em;
+      bottom: 0.28em;
+      z-index: 2;
+      flex: none;
+      margin-top: 0;
+      width: auto;
     }
 
     .stage[data-phase="guessing"] .player-status:empty,
@@ -5484,10 +5502,9 @@
         const cellH = (boxH - gap * Math.max(0, rows - 1)) / rows;
         if (cellW < 52 || cellH < 72) continue;
         let cardW = cellW;
-        let cardH = cardW * (4 / 3);
-        if (cardH > cellH) {
-          cardH = cellH;
-          cardW = cardH * (3 / 4);
+        let cardH = cellH;
+        if (cardW / cardH > 0.92) {
+          cardW = cardH * 0.92;
         }
         if (cardW < 52 || cardH < 72) continue;
         const area = cardW * cardH;
@@ -5627,7 +5644,9 @@
         return;
       }
       syncLiveBoardLayout(playerCount, phase);
-      window.requestAnimationFrame(fitAllLivePlayerNames);
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(fitAllLivePlayerNames);
+      });
     }
 
     function timerDisplayWindowKey(state) {
@@ -6149,6 +6168,7 @@
         screen.className = "phone-screen";
         const movers = [...card.children].filter((node) => (
           node.classList.contains("player-name")
+          || node.classList.contains("player-balls")
           || node.classList.contains("player-status")
           || node.classList.contains("pattern-row")
           || node.classList.contains("pending-row")
@@ -6157,12 +6177,6 @@
         const home = card.querySelector(".phone-home");
         if (home) card.insertBefore(screen, home);
         else card.appendChild(screen);
-      }
-      const balls = card.querySelector(".player-balls");
-      if (balls && balls.parentElement !== card) {
-        const home = card.querySelector(".phone-home");
-        if (home) card.insertBefore(balls, home);
-        else card.appendChild(balls);
       }
       return screen;
     }
@@ -6187,8 +6201,8 @@
       if (lines <= 1) {
         return measureEl.scrollWidth > boxEl.clientWidth + 1;
       }
-      const maxH = size * 1.1 * lines + 2;
-      return measureEl.scrollHeight > maxH || measureEl.scrollWidth > boxEl.clientWidth + 1;
+      const maxH = Math.min(boxEl.clientHeight, size * 1.12 * lines) + 2;
+      return measureEl.scrollHeight > maxH + 1 || measureEl.scrollWidth > boxEl.clientWidth + 1;
     }
 
     function fitLivePlayerName(nameEl) {
@@ -6197,22 +6211,26 @@
       const text = String(textEl.textContent || "").trim();
       if (!text) return;
       const width = nameEl.clientWidth;
-      if (width < 12) return;
-      const maxSize = Math.min(32, Math.max(16, width * 0.24));
-      const minSize = 15;
+      const height = nameEl.clientHeight;
+      if (width < 12 || height < 8) return;
+      const preferredMin = 15;
+      const hardMin = 12;
+      const maxSize = Math.min(28, Math.max(preferredMin, Math.min(width * 0.22, height * 0.42)));
       const wordCount = text.split(/\s+/).filter(Boolean).length;
-      const prevDisplay = textEl.style.display;
-      const apply = (px, lines, wrap) => {
+      const heightLines = Math.max(1, Math.floor(height / (hardMin * 1.12)));
+      const maxLines = Math.max(1, Math.min(wordCount === 1 ? 1 : 3, heightLines));
+      const apply = (px, lines) => {
         nameEl.style.setProperty("--live-name-size", `${px.toFixed(1)}px`);
         nameEl.style.removeProperty("min-height");
         textEl.style.display = "";
+        textEl.style.overflow = "";
         textEl.style.webkitLineClamp = String(lines);
         textEl.style.whiteSpace = lines === 1 ? "nowrap" : "normal";
-        textEl.style.overflowWrap = wrap === "anywhere" ? "anywhere" : "break-word";
-        textEl.style.wordBreak = wrap === "anywhere" ? "break-word" : "normal";
+        textEl.style.overflowWrap = "normal";
+        textEl.style.wordBreak = "normal";
       };
-      const tryFit = (px, lines, wrap) => {
-        apply(px, lines, wrap);
+      const tryFit = (px, lines) => {
+        apply(px, lines);
         if (lines <= 1) {
           textEl.style.display = "block";
           textEl.style.webkitLineClamp = "unset";
@@ -6222,18 +6240,16 @@
         }
         void nameEl.offsetWidth;
         const overflows = liveNameOverflows(textEl, nameEl, lines);
-        textEl.style.overflow = "";
-        textEl.style.display = prevDisplay;
-        textEl.style.webkitLineClamp = String(lines);
+        apply(px, lines);
         return !overflows;
       };
-      const largest = (lines, wrap) => {
-        let lo = minSize;
+      const largest = (lines, floor) => {
+        let lo = floor;
         let hi = maxSize;
         let best = 0;
         for (let step = 0; step < 12; step += 1) {
           const mid = (lo + hi) / 2;
-          if (tryFit(mid, lines, wrap)) {
+          if (tryFit(mid, lines)) {
             best = mid;
             lo = mid;
           } else {
@@ -6242,36 +6258,34 @@
         }
         return best;
       };
-      if (wordCount === 1) {
-        const oneWord = largest(1, "word");
-        if (oneWord >= minSize) {
-          apply(oneWord, 1, "word");
+      if (maxLines <= 1 || wordCount === 1) {
+        if (wordCount === 1 && text.length >= 10) {
+          nameEl.style.letterSpacing = "-0.05em";
+        }
+        const one = largest(1, hardMin);
+        if (one >= hardMin) {
+          apply(one, 1);
           return;
         }
-        apply(minSize, 3, "anywhere");
+        apply(hardMin, 1);
         return;
       }
-      const one = largest(1, "word");
-      if (one >= 20) {
-        apply(one, 1, "word");
-        return;
+      nameEl.style.removeProperty("letter-spacing");
+      if (wordCount >= 3 && maxLines >= 3) {
+        const three = largest(3, hardMin);
+        if (three >= hardMin) {
+          apply(three, 3);
+          return;
+        }
       }
-      const two = largest(2, "word");
-      if (two >= minSize) {
-        apply(two, 2, "word");
-        return;
+      if (maxLines >= 2) {
+        const two = largest(2, hardMin);
+        if (two >= hardMin) {
+          apply(two, 2);
+          return;
+        }
       }
-      const three = largest(3, "word");
-      if (three >= minSize) {
-        apply(three, 3, "word");
-        return;
-      }
-      const threeBreak = largest(3, "anywhere");
-      if (threeBreak >= minSize) {
-        apply(threeBreak, 3, "anywhere");
-        return;
-      }
-      apply(minSize, 4, "anywhere");
+      apply(hardMin, Math.min(2, maxLines));
     }
 
     function fitAllLivePlayerNames() {
@@ -6949,16 +6963,10 @@
         if (!ballsEl) {
           ballsEl = document.createElement("div");
           ballsEl.className = "player-balls";
+          body.insertBefore(ballsEl, body.firstChild);
         }
-        const ballsParent = card.dataset.phone === "true" ? card : body;
-        if (ballsEl.parentElement !== ballsParent) {
-          if (ballsParent === card) {
-            const home = card.querySelector(".phone-home");
-            if (home) card.insertBefore(ballsEl, home);
-            else card.appendChild(ballsEl);
-          } else {
-            nameEl.insertAdjacentElement("afterend", ballsEl);
-          }
+        if (ballsEl.parentElement !== body) {
+          body.insertBefore(ballsEl, body.firstChild);
         }
         const ballTotal = displayPlayerBallsPublic(player);
         ballsEl.textContent = formatPlayerBalls(ballTotal);
@@ -6993,7 +7001,8 @@
       } else if (showRevealBoxes) {
         statusEl.textContent = "";
       } else {
-        statusEl.textContent = compactLiveStatus(player.statusText);
+        const compact = compactLiveStatus(player.statusText);
+        statusEl.textContent = compact === "Waiting" ? "" : compact;
       }
 
       const existingPattern = card.querySelector(".pattern-row.reveal-letter-row");
