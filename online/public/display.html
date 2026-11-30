@@ -161,15 +161,20 @@
     .viewport {
       position: fixed;
       inset: 0;
-      display: grid;
-      place-items: center;
+      overflow: hidden;
       background: #000008;
     }
 
+    /* Locked venue canvas. Every public display lays out at 1920×1080,
+       then the stage is scaled to the actual window. Container-query
+       sizes stay the 1080p sizes. */
     .stage {
-      position: relative;
-      width: min(100vw, 100vh * (1024 / 575));
-      height: min(100vh, 100vw * (575 / 1024));
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 1920px;
+      height: 1080px;
+      transform-origin: center center;
       container-type: size;
       color: #ffffff;
     }
@@ -5654,18 +5659,35 @@
         : "landscape";
     }
 
+    const PUBLIC_DISPLAY_WIDTH = 1920;
+    const PUBLIC_DISPLAY_HEIGHT = 1080;
+    let publicDisplayScale = 1;
+
+    function fitPublicDisplayCanvas() {
+      const stage = els.stage;
+      if (!stage) return publicDisplayScale;
+      const scale = Math.min(
+        window.innerWidth / PUBLIC_DISPLAY_WIDTH,
+        window.innerHeight / PUBLIC_DISPLAY_HEIGHT,
+      );
+      publicDisplayScale = Number.isFinite(scale) && scale > 0 ? scale : 1;
+      stage.style.transform = `translate(-50%, -50%) scale(${publicDisplayScale})`;
+      return publicDisplayScale;
+    }
+
     function measureLiveBoardBox() {
       const el = els.playerBoardBody;
       if (!el) return { w: 0, h: 0 };
       const rect = el.getBoundingClientRect();
+      const scale = publicDisplayScale || 1;
       const styles = window.getComputedStyle(el);
       const padX = (Number.parseFloat(styles.paddingLeft) || 0)
         + (Number.parseFloat(styles.paddingRight) || 0);
       const padY = (Number.parseFloat(styles.paddingTop) || 0)
         + (Number.parseFloat(styles.paddingBottom) || 0);
       return {
-        w: Math.max(0, rect.width - padX),
-        h: Math.max(0, rect.height - padY),
+        w: Math.max(0, rect.width / scale - padX),
+        h: Math.max(0, rect.height / scale - padY),
       };
     }
 
@@ -7834,6 +7856,10 @@
     }
 
     async function boot() {
+      fitPublicDisplayCanvas();
+      window.addEventListener("resize", fitPublicDisplayCanvas);
+      document.addEventListener("fullscreenchange", fitPublicDisplayCanvas);
+
       if (LAYOUT_DEBUG) {
         els.stage.dataset.layoutDebug = "true";
       }
