@@ -608,9 +608,51 @@ async function loginUserAccount(identifier, password, client = pool) {
     throw new Error("Email and password are required.");
   }
   validatePassword(password);
-  const user = await findUserByLogin(raw, client);
-  if (!user || !verifyPassword(password, user.password_hash)) {
+  let user = await findUserByLogin(raw, client);
+  if (!user && raw.includes("@")) {
+    const decision = await lkAccounts.evaluateLogin({
+      email: raw,
+      password,
+      localOk: false,
+      hasLocal: false,
+      lkAccountId: null,
+    });
+    if (decision.action === "create") {
+      return createUserFromSharedIdentity({
+        email: decision.identity.email,
+        passwordHash: decision.identity.passwordHash,
+        displayName: decision.identity.displayName,
+        lkAccountId: decision.identity.id,
+      }, client);
+    }
+    throw new Error(decision.message || "Invalid email or password.");
+  }
+  if (!user) {
     throw new Error("Invalid email or password.");
+  }
+  const localOk = verifyPassword(password, user.password_hash);
+  const decision = await lkAccounts.evaluateLogin({
+    email: user.email,
+    password,
+    localOk,
+    hasLocal: true,
+    lkAccountId: user.lk_account_id,
+  });
+  if (decision.action === "reject" || decision.action === "stale") {
+    throw new Error(decision.message || "Invalid email or password.");
+  }
+  if (decision.action === "shared" && decision.identity) {
+    const lingoHash = lkAccounts.toLingoHash(decision.identity.passwordHash);
+    if (lingoHash) {
+      await client.query(
+        `update users
+         set password_hash = $1,
+             lk_account_id = $2,
+             updated_at = now()
+         where id = $3`,
+        [lingoHash, decision.identity.id, user.id],
+      );
+    }
   }
   const authToken = newAuthToken();
   const result = await client.query(
@@ -3307,12 +3349,24 @@ app.post("/api/public/change-password", async (req, res) => {
        where id = $2`,
       [passwordHash, user.id],
     );
+    let shared = false;
     try {
-      await lkAccounts.pushPassword({ ...user, password_hash: passwordHash });
+      const synced = await lkAccounts.syncChangedPassword(
+        { ...user, password_hash: passwordHash },
+        currentPassword,
+      );
+      shared = synced.shared;
+      if (synced.id) await attachLkAccountId(user.id, synced.id);
     } catch (linkErr) {
       console.error("lk password:", linkErr && linkErr.message ? linkErr.message : linkErr);
     }
-    res.json({ ok: true, ...(lkAccounts.isEnabled() ? { lkBridge: true } : {}) });
+    res.json({
+      ok: true,
+      ...(lkAccounts.isEnabled() ? { lkBridge: true } : {}),
+      message: shared
+        ? "Password updated for all Liquid Kourage games."
+        : "Password updated.",
+    });
   } catch (error) {
     res.status(400).json({ ok: false, error: error.message });
   }
@@ -3482,6 +3536,14 @@ app.post("/api/public/logout", async (req, res) => {
   } catch (error) {
     res.status(400).json({ ok: false, error: error.message });
   }
+});
+
+app.get("/api/public/lk-config", (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  const url = lkAccounts.isEnabled()
+    ? String(process.env.LK_ACCOUNTS_URL || "").trim().replace(/\/$/, "")
+    : "";
+  res.json({ lkAccountsUrl: url });
 });
 
 app.post("/api/public/lk-bridge", async (req, res) => {

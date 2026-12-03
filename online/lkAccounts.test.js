@@ -3,6 +3,18 @@ const assert = require("node:assert/strict");
 const crypto = require("crypto");
 const lk = require("./lkAccounts");
 
+test("a linked Lingo account follows the shared password", () => {
+  assert.equal(lk.decidePasswordSync({
+    hasLocal: true, localOk: false, linked: true, sharedExists: true, sharedOk: true, unavailable: false,
+  }), "shared");
+  assert.equal(lk.decidePasswordSync({
+    hasLocal: true, localOk: true, linked: true, sharedExists: true, sharedOk: false, unavailable: false,
+  }), "stale");
+  assert.equal(lk.decidePasswordSync({
+    hasLocal: true, localOk: true, linked: false, sharedExists: false, sharedOk: false, unavailable: true,
+  }), "local");
+});
+
 test("Lingo hashes convert to the shared scrypt form", () => {
   const salt = "ab".repeat(16);
   const hash = "cd".repeat(64);

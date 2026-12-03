@@ -144,6 +144,97 @@ async function publishFromLingoUser(user, { attach, password } = {}) {
   return { accountsUrl: currentEnv().url, exchangeCode: parsed.exchangeCode, accountId: parsed.accountId };
 }
 
+const INVALID_PASSWORD = "Invalid email or password.";
+const STALE_PASSWORD = "That password was changed. Sign in with your current Liquid Kourage password.";
+
+function decidePasswordSync({ hasLocal, localOk, linked, sharedExists, sharedOk, unavailable }) {
+  if (!hasLocal) {
+    if (unavailable || !sharedOk) return "reject";
+    return "create";
+  }
+  if (unavailable || !sharedExists) return localOk ? "local" : "reject";
+  if (sharedOk && (localOk || linked)) return "shared";
+  if (!sharedOk && linked) return "stale";
+  if (localOk) return "local";
+  return "reject";
+}
+
+function verifySharedPassword(password, stored) {
+  if (!stored || typeof stored !== "string") return false;
+  const parts = stored.split(":");
+  if (parts.length !== 3 || parts[0] !== "scrypt") return false;
+  try {
+    const actual = crypto.scryptSync(String(password), parts[1], 64);
+    const expected = Buffer.from(parts[2], "hex");
+    if (actual.length !== expected.length) return false;
+    return crypto.timingSafeEqual(actual, expected);
+  } catch {
+    return false;
+  }
+}
+
+async function lookupIdentity(email) {
+  if (!isEnabled() || !email) return { unavailable: false, identity: null };
+  try {
+    const response = await serviceFetch("/v1/internal/lookup", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+    if (response.status === 404) return { unavailable: false, identity: null };
+    if (!response.ok) return { unavailable: true, identity: null };
+    return { unavailable: false, identity: await response.json() };
+  } catch {
+    return { unavailable: true, identity: null };
+  }
+}
+
+async function evaluateLogin({ email, password, localOk, hasLocal, lkAccountId }) {
+  if (!isEnabled()) {
+    if (!hasLocal || !localOk) return { action: "reject", message: INVALID_PASSWORD };
+    return { action: "local" };
+  }
+  const looked = await lookupIdentity(email);
+  const identity = looked.identity;
+  const sharedOk = !!(identity && verifySharedPassword(password, identity.passwordHash));
+  const linked = !!(lkAccountId && identity && String(lkAccountId) === String(identity.id));
+  const action = decidePasswordSync({
+    hasLocal: !!hasLocal,
+    localOk: !!localOk,
+    linked,
+    sharedExists: !!identity,
+    sharedOk,
+    unavailable: looked.unavailable,
+  });
+  if (action === "stale") return { action, message: STALE_PASSWORD, identity };
+  if (action === "reject") return { action, message: INVALID_PASSWORD, identity };
+  return { action, identity };
+}
+
+async function syncChangedPassword(user, currentPassword) {
+  if (!isEnabled() || !user || !user.password_hash || !user.email) return { shared: false, id: null };
+  const passwordHash = toSharedHash(user.password_hash);
+  if (!passwordHash) return { shared: false, id: null };
+  if (user.lk_account_id) {
+    const response = await serviceFetch("/v1/internal/password", {
+      method: "POST",
+      body: JSON.stringify({ id: user.lk_account_id, passwordHash }),
+    });
+    return { shared: response.ok, id: user.lk_account_id };
+  }
+  const response = await serviceFetch("/v1/internal/password/rotate", {
+    method: "POST",
+    body: JSON.stringify({
+      email: user.email,
+      currentPassword,
+      passwordHash,
+    }),
+  });
+  if (!response.ok) return { shared: false, id: null };
+  const body = await response.json().catch(() => ({}));
+  if (body.conflict || !body.id) return { shared: false, id: null };
+  return { shared: true, id: body.id };
+}
+
 async function pushPassword(user) {
   if (!isEnabled() || !user || !user.password_hash) return;
   const passwordHash = toSharedHash(user.password_hash);
@@ -193,6 +284,9 @@ module.exports = {
   readLkCookie,
   identityIdFromToken,
   publishFromLingoUser,
+  decidePasswordSync,
+  evaluateLogin,
+  syncChangedPassword,
   pushPassword,
   pushProfile,
   fetchIdentity,

@@ -1879,22 +1879,12 @@
                 <summary>Forgot password?</summary>
                 <div class="auth-field">
                   <label for="resetUsername">Email</label>
-                  <input id="resetUsername" type="text" maxlength="254" autocomplete="username" autocapitalize="none" spellcheck="false" />
+                  <input id="resetUsername" type="email" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false" />
                 </div>
                 <div class="auth-actions">
-                  <button id="requestResetBtn" class="secondary" type="button">Get reset token</button>
+                  <button id="requestResetBtn" class="secondary" type="button">Email me a reset link</button>
                 </div>
-                <div class="auth-field">
-                  <label for="resetToken">Reset token</label>
-                  <input id="resetToken" type="text" maxlength="64" autocomplete="off" />
-                </div>
-                <div class="auth-field">
-                  <label for="resetPassword">New password</label>
-                  <input id="resetPassword" type="password" maxlength="128" autocomplete="new-password" />
-                </div>
-                <div class="auth-actions">
-                  <button id="applyResetBtn" class="secondary" type="button">Set new password</button>
-                </div>
+                <p class="auth-hint">The link opens a page where you choose a new password for every Liquid Kourage game.</p>
               </details>
             </form>
             <form id="authRegisterForm" class="auth-form" autocomplete="on">
@@ -2845,7 +2835,7 @@
         if (els.currentPassword) els.currentPassword.value = '';
         if (els.newPassword) els.newPassword.value = '';
         if (payload.lkBridge) await bridgeSharedAccount();
-        setMessage('Password updated.', 'success');
+        setMessage(payload.message || 'Password updated.', 'success');
       } catch (error) {
         setMessage(error.message || 'Could not change password.', 'error');
       } finally {
@@ -2861,52 +2851,25 @@
       }
       els.requestResetBtn.disabled = true;
       try {
-        const response = await fetch('/api/public/request-password-reset', {
+        const configResponse = await fetch('/api/public/lk-config');
+        const config = await configResponse.json().catch(() => ({}));
+        if (!config.lkAccountsUrl) {
+          throw new Error('Password reset email is not available right now.');
+        }
+        const response = await fetch(`${config.lkAccountsUrl}/v1/password/forgot`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(TypeoEvent.eventJson({ email })),
+          body: JSON.stringify({ email }),
         });
-        const payload = await response.json();
-        if (!response.ok || !payload.ok) {
-          throw new Error(payload.error || 'Could not request reset.');
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(payload.message || 'Could not send the reset email.');
         }
-        if (payload.resetToken && els.resetToken) {
-          els.resetToken.value = payload.resetToken;
-        }
-        setMessage(payload.message || 'Reset token created.', 'success');
+        setMessage(payload.message || 'If that email has an account, we sent a reset link.', 'success');
       } catch (error) {
-        setMessage(error.message || 'Could not request reset.', 'error');
+        setMessage(error.message || 'Could not send the reset email.', 'error');
       } finally {
         els.requestResetBtn.disabled = false;
-      }
-    }
-
-    async function applyPasswordReset() {
-      const resetToken = els.resetToken?.value.trim() || '';
-      const newPassword = els.resetPassword?.value || '';
-      if (!resetToken || !newPassword) {
-        setMessage('Enter the reset token and a new password.', 'error');
-        return;
-      }
-      els.applyResetBtn.disabled = true;
-      try {
-        const response = await fetch('/api/public/reset-password', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(TypeoEvent.eventJson({ resetToken, newPassword })),
-        });
-        const payload = await response.json();
-        if (!response.ok || !payload.ok) {
-          throw new Error(payload.error || 'Could not reset password.');
-        }
-        if (els.resetPassword) els.resetPassword.value = '';
-        if (els.resetToken) els.resetToken.value = '';
-        setMessage('Password reset — log in with your new password.', 'success');
-        setAuthTab('login');
-      } catch (error) {
-        setMessage(error.message || 'Could not reset password.', 'error');
-      } finally {
-        els.applyResetBtn.disabled = false;
       }
     }
 
@@ -4748,9 +4711,6 @@
     });
     els.requestResetBtn?.addEventListener('click', () => {
       requestPasswordReset().catch(() => {});
-    });
-    els.applyResetBtn?.addEventListener('click', () => {
-      applyPasswordReset().catch(() => {});
     });
 
     document.addEventListener('keydown', (event) => {
