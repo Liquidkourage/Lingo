@@ -124,7 +124,7 @@ async function serviceFetch(path, options) {
   return response;
 }
 
-async function publishFromLingoUser(user, { attach } = {}) {
+async function publishFromLingoUser(user, { attach, password } = {}) {
   if (!isEnabled() || !user || !user.email || !user.password_hash || user.id == null) return null;
   const passwordHash = toSharedHash(user.password_hash);
   if (!passwordHash) return null;
@@ -134,6 +134,7 @@ async function publishFromLingoUser(user, { attach } = {}) {
       email: user.email,
       passwordHash,
       displayName: shortName(user.profile_display_name || user.username),
+      ...(typeof password === "string" && password ? { password } : {}),
     }),
   });
   if (!response.ok) return null;

@@ -731,6 +731,23 @@ async function adoptSharedAccount(req) {
   return null;
 }
 
+async function publishLingoLogin(user, password) {
+  try {
+    return await lkAccounts.publishFromLingoUser(user, {
+      password,
+      attach: (userId, accountId) => attachLkAccountId(userId, accountId),
+    });
+  } catch (error) {
+    console.error("lk login:", error && error.message ? error.message : error);
+    return null;
+  }
+}
+
+function sharedLoginPayload(linked) {
+  if (!linked) return {};
+  return { lkAccountsUrl: linked.accountsUrl, lkExchange: linked.exchangeCode };
+}
+
 async function publicAccountResponse(user, client = pool) {
   const career = await playerAccounts.loadCareer(client, user.id);
   return {
@@ -3429,9 +3446,11 @@ app.post("/api/public/register", async (req, res) => {
     const user = email
       ? await createEmailAccount({ email, password, displayName })
       : await createUserAccount(username, password);
+    const linked = email ? await publishLingoLogin(user, password) : null;
     res.json({
       ok: true,
       ...(await publicAccountResponse(user)),
+      ...sharedLoginPayload(linked),
     });
   } catch (error) {
     res.status(400).json({ ok: false, error: error.message });
@@ -3443,9 +3462,11 @@ app.post("/api/public/login", async (req, res) => {
   const password = String(req.body.password || "");
   try {
     const user = await loginUserAccount(identifier, password);
+    const linked = String(user.email || "").trim() ? await publishLingoLogin(user, password) : null;
     res.json({
       ok: true,
       ...(await publicAccountResponse(user)),
+      ...sharedLoginPayload(linked),
     });
   } catch (error) {
     res.status(400).json({ ok: false, error: error.message });

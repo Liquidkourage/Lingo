@@ -2646,6 +2646,17 @@
       }
     }
 
+    async function redeemSharedExchange(accountsUrl, exchange) {
+      if (!accountsUrl || !exchange) return;
+      localStorage.setItem('lk_accounts_url', accountsUrl);
+      await fetch(`${accountsUrl}/v1/session`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: exchange }),
+      });
+    }
+
     async function bridgeSharedAccount() {
       const authToken = getAuthToken();
       if (!authToken || IS_DEMO) return;
@@ -2657,14 +2668,19 @@
           body: JSON.stringify({ authToken }),
         });
         const payload = await response.json();
-        if (!payload.lkAccountsUrl || !payload.lkExchange) return;
-        localStorage.setItem('lk_accounts_url', payload.lkAccountsUrl);
-        await fetch(`${payload.lkAccountsUrl}/v1/session`, {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ code: payload.lkExchange }),
-        });
+        await redeemSharedExchange(payload.lkAccountsUrl, payload.lkExchange);
+      } catch (error) {
+        // The Lingo login already succeeded. Sharing it can wait until next time.
+      }
+    }
+
+    async function shareLogin(payload) {
+      try {
+        if (payload.lkAccountsUrl && payload.lkExchange) {
+          await redeemSharedExchange(payload.lkAccountsUrl, payload.lkExchange);
+          return;
+        }
+        if (payload.lkBridge) await bridgeSharedAccount();
       } catch (error) {
         // The Lingo login already succeeded. Sharing it can wait until next time.
       }
@@ -2736,7 +2752,7 @@
         storeAuthToken(payload.user.authToken);
         setAuthMode('signed-in', { playerMode: 'account' });
         els.registerPassword.value = '';
-        if (payload.lkBridge) await bridgeSharedAccount();
+        await shareLogin(payload);
         await joinAfterSignIn('Account created.');
       } catch (error) {
         setMessage(error.message || 'Could not create account.', 'error');
@@ -2765,7 +2781,7 @@
         storeAuthToken(payload.user.authToken);
         setAuthMode('signed-in', { playerMode: 'account' });
         els.loginPassword.value = '';
-        if (payload.lkBridge) await bridgeSharedAccount();
+        await shareLogin(payload);
         await joinAfterSignIn('Signed in.');
       } catch (error) {
         setMessage(error.message || 'Could not log in.', 'error');
