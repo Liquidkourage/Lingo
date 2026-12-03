@@ -33,6 +33,7 @@ const {
   bingoAchievedWithinBudget,
 } = require("./bingo-logic");
 const playerAccounts = require("./player-accounts");
+const lkAccounts = require("./lkAccounts");
 require("dotenv").config();
 
 const QRCode = require("qrcode");
@@ -623,11 +624,119 @@ async function loginUserAccount(identifier, password, client = pool) {
   return result.rows[0];
 }
 
+async function findUserByLkAccountId(lkAccountId, client = pool) {
+  if (!lkAccountId) return null;
+  const result = await client.query(
+    `select * from users where lk_account_id = $1`,
+    [lkAccountId],
+  );
+  return result.rows[0] || null;
+}
+
+async function attachLkAccountId(userId, lkAccountId, client = pool) {
+  if (userId == null || !lkAccountId) return;
+  await client.query(
+    `update users
+     set lk_account_id = $2,
+         updated_at = now()
+     where id = $1
+       and (lk_account_id is null or lk_account_id = $2)`,
+    [userId, lkAccountId],
+  );
+}
+
+async function issueAuthToken(userId, client = pool) {
+  const authToken = newAuthToken();
+  const result = await client.query(
+    `update users
+     set auth_token = $1,
+         updated_at = now()
+     where id = $2
+     returning *`,
+    [authToken, userId],
+  );
+  return result.rows[0] || null;
+}
+
+async function createUserFromSharedIdentity({ email, passwordHash, displayName, lkAccountId }, client = pool) {
+  const normalizedEmail = playerAccounts.normalizeEmail(email);
+  if (!playerAccounts.isValidEmail(normalizedEmail)) {
+    throw new Error("Enter a valid email address.");
+  }
+  const lingoHash = lkAccounts.toLingoHash(passwordHash);
+  if (!lingoHash) throw new Error("Shared account could not be linked.");
+  let profileName;
+  try {
+    profileName = validateProfileDisplayName(displayName || displayNameFromEmail(normalizedEmail));
+  } catch {
+    profileName = validateProfileDisplayName(displayNameFromEmail(normalizedEmail));
+  }
+  const existing = await client.query(
+    `select * from users where lower(email) = $1 and email <> ''`,
+    [normalizedEmail],
+  );
+  if (existing.rows[0]) {
+    if (!lkAccounts.hashesMatch(existing.rows[0].password_hash, passwordHash)) {
+      throw new Error("Shared account could not be linked.");
+    }
+    await attachLkAccountId(existing.rows[0].id, lkAccountId, client);
+    return issueAuthToken(existing.rows[0].id, client);
+  }
+  const username = await allocateUsernameForEmail(normalizedEmail, client);
+  const authToken = newAuthToken();
+  const result = await client.query(
+    `insert into users (
+       username, normalized_username, password_hash, auth_token,
+       profile_display_name, email, lk_account_id, updated_at
+     )
+     values ($1, $2, $3, $4, $5, $6, $7, now())
+     returning *`,
+    [
+      username,
+      username.toLowerCase(),
+      lingoHash,
+      authToken,
+      profileName,
+      normalizedEmail,
+      lkAccountId,
+    ],
+  );
+  return result.rows[0];
+}
+
+async function adoptSharedAccount(req) {
+  if (!lkAccounts.isEnabled()) return null;
+  const identityId = lkAccounts.identityIdFromToken(
+    lkAccounts.readLkCookie(req),
+    process.env.LK_JWT_SECRET,
+  );
+  if (!identityId) return null;
+  let remote = null;
+  try {
+    remote = await lkAccounts.fetchIdentity(identityId);
+  } catch (error) {
+    console.error("lk adopt:", error && error.message ? error.message : error);
+    return null;
+  }
+  const localByLkId = await findUserByLkAccountId(identityId);
+  const localByEmail = localByLkId ? null : await findUserByLogin(remote && remote.email);
+  const plan = lkAccounts.planLink({ localByLkId, localByEmail, remote });
+  if (plan.action === "refuse") return null;
+  if (plan.action === "use") return issueAuthToken(plan.playerId);
+  if (plan.action === "link") {
+    await attachLkAccountId(plan.playerId, plan.lkAccountId);
+    return issueAuthToken(plan.playerId);
+  }
+  if (plan.action === "create") return createUserFromSharedIdentity(plan);
+  return null;
+}
+
 async function publicAccountResponse(user, client = pool) {
   const career = await playerAccounts.loadCareer(client, user.id);
   return {
     user: serializeUserPublic(user),
     ...career,
+    ...(lkAccounts.isEnabled() ? { lkBridge: true } : {}),
   };
 }
 
@@ -3147,6 +3256,11 @@ app.post("/api/public/update-profile", async (req, res) => {
       );
     }
     await db.query("commit");
+    try {
+      await lkAccounts.pushProfile(updated);
+    } catch (linkErr) {
+      console.error("lk profile:", linkErr && linkErr.message ? linkErr.message : linkErr);
+    }
     res.json({
       ok: true,
       ...(await publicAccountResponse(updated)),
@@ -3168,14 +3282,20 @@ app.post("/api/public/change-password", async (req, res) => {
     if (!user || !verifyPassword(currentPassword, user.password_hash)) {
       throw new Error("Current password is incorrect.");
     }
+    const passwordHash = hashPassword(newPassword);
     await pool.query(
       `update users
        set password_hash = $1,
            updated_at = now()
        where id = $2`,
-      [hashPassword(newPassword), user.id],
+      [passwordHash, user.id],
     );
-    res.json({ ok: true });
+    try {
+      await lkAccounts.pushPassword({ ...user, password_hash: passwordHash });
+    } catch (linkErr) {
+      console.error("lk password:", linkErr && linkErr.message ? linkErr.message : linkErr);
+    }
+    res.json({ ok: true, ...(lkAccounts.isEnabled() ? { lkBridge: true } : {}) });
   } catch (error) {
     res.status(400).json({ ok: false, error: error.message });
   }
@@ -3233,6 +3353,7 @@ app.post("/api/public/reset-password", async (req, res) => {
     if (!user) {
       throw new Error("Reset token is invalid or expired.");
     }
+    const passwordHash = hashPassword(newPassword);
     await pool.query(
       `update users
        set password_hash = $1,
@@ -3240,8 +3361,13 @@ app.post("/api/public/reset-password", async (req, res) => {
            password_reset_expires_at = null,
            updated_at = now()
        where id = $2`,
-      [hashPassword(newPassword), user.id],
+      [passwordHash, user.id],
     );
+    try {
+      await lkAccounts.pushPassword({ ...user, password_hash: passwordHash });
+    } catch (linkErr) {
+      console.error("lk password:", linkErr && linkErr.message ? linkErr.message : linkErr);
+    }
     res.json({ ok: true });
   } catch (error) {
     res.status(400).json({ ok: false, error: error.message });
@@ -3330,9 +3456,45 @@ app.post("/api/public/logout", async (req, res) => {
   const authToken = normalizePlayerToken(req.body.authToken);
   try {
     await logoutUserAccount(authToken);
-    res.json({ ok: true });
+    lkAccounts.clearSharedCookie(res);
+    res.json({ ok: true, ...(lkAccounts.isEnabled() ? { lkAccountsUrl: String(process.env.LK_ACCOUNTS_URL || "").trim().replace(/\/$/, "") } : {}) });
   } catch (error) {
     res.status(400).json({ ok: false, error: error.message });
+  }
+});
+
+app.post("/api/public/lk-bridge", async (req, res) => {
+  try {
+    const authToken = normalizePlayerToken(req.body && req.body.authToken);
+    if (!authToken || !lkAccounts.isEnabled()) return res.json({ ok: true });
+    const user = await getUserByAuthToken(authToken);
+    if (!user || !String(user.email || "").trim()) return res.json({ ok: true });
+    const linked = await lkAccounts.publishFromLingoUser(user, {
+      attach: (userId, accountId) => attachLkAccountId(userId, accountId),
+    });
+    if (!linked) return res.json({ ok: true });
+    return res.json({
+      ok: true,
+      lkAccountsUrl: linked.accountsUrl,
+      lkExchange: linked.exchangeCode,
+    });
+  } catch (error) {
+    console.error("lk bridge:", error && error.message ? error.message : error);
+    return res.json({ ok: true });
+  }
+});
+
+app.post("/api/public/lk-adopt", async (req, res) => {
+  try {
+    const user = await adoptSharedAccount(req);
+    if (!user) return res.json({ ok: true, user: null });
+    res.json({
+      ok: true,
+      ...(await publicAccountResponse(user)),
+    });
+  } catch (error) {
+    console.error("lk adopt:", error && error.message ? error.message : error);
+    res.json({ ok: true, user: null });
   }
 });
 

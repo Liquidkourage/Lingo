@@ -183,6 +183,8 @@ alter table app_state add column if not exists public_absent_letters text not nu
 alter table app_state add column if not exists player_card_layout text not null default 'landscape';
 
 alter table users add column if not exists profile_display_name text not null default '';
+alter table users add column if not exists lk_account_id text;
+create unique index if not exists idx_users_lk_account_id on users (lk_account_id) where lk_account_id is not null;
 alter table users add column if not exists email text not null default '';
 alter table users add column if not exists email_verified boolean not null default false;
 alter table users add column if not exists password_reset_token text;

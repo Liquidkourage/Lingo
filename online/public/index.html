@@ -2646,9 +2646,54 @@
       }
     }
 
+    async function bridgeSharedAccount() {
+      const authToken = getAuthToken();
+      if (!authToken || IS_DEMO) return;
+      try {
+        const response = await fetch('/api/public/lk-bridge', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ authToken }),
+        });
+        const payload = await response.json();
+        if (!payload.lkAccountsUrl || !payload.lkExchange) return;
+        localStorage.setItem('lk_accounts_url', payload.lkAccountsUrl);
+        await fetch(`${payload.lkAccountsUrl}/v1/session`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: payload.lkExchange }),
+        });
+      } catch (error) {
+        // The Lingo login already succeeded. Sharing it can wait until next time.
+      }
+    }
+
+    async function adoptSharedAccount() {
+      if (getAuthToken() || IS_DEMO) return;
+      try {
+        const response = await fetch('/api/public/lk-adopt', {
+          method: 'POST',
+          credentials: 'include',
+        });
+        const payload = await response.json();
+        if (!response.ok || !payload.ok || !payload.user || !payload.user.authToken) return;
+        applyAccountPayload(payload);
+        clearGuestDisplayName();
+        storeAuthToken(payload.user.authToken);
+        setAuthMode('signed-in', { playerMode: 'account' });
+      } catch (error) {
+        // Stay on the normal guest or login screen.
+      }
+    }
+
     async function restoreAccountSession() {
       const token = getAuthToken();
-      if (!token || IS_DEMO) return;
+      if (!token || IS_DEMO) {
+        if (!IS_DEMO) await adoptSharedAccount();
+        return;
+      }
       try {
         const response = await fetch(`/api/public/me?authToken=${encodeURIComponent(token)}`);
         const payload = await response.json();
@@ -2657,12 +2702,14 @@
           accountUsername = '';
           renderCareer(null);
           setAuthMode('signed-out');
+          await adoptSharedAccount();
           return;
         }
         applyAccountPayload(payload);
         clearGuestDisplayName();
         storeAuthToken(payload.user.authToken);
         setAuthMode('signed-in', { playerMode: 'account' });
+        if (payload.lkBridge) void bridgeSharedAccount();
       } catch (error) {
         setAuthMode(getAuthToken() ? 'signed-in' : 'signed-out');
       }
@@ -2689,6 +2736,7 @@
         storeAuthToken(payload.user.authToken);
         setAuthMode('signed-in', { playerMode: 'account' });
         els.registerPassword.value = '';
+        if (payload.lkBridge) await bridgeSharedAccount();
         await joinAfterSignIn('Account created.');
       } catch (error) {
         setMessage(error.message || 'Could not create account.', 'error');
@@ -2717,6 +2765,7 @@
         storeAuthToken(payload.user.authToken);
         setAuthMode('signed-in', { playerMode: 'account' });
         els.loginPassword.value = '';
+        if (payload.lkBridge) await bridgeSharedAccount();
         await joinAfterSignIn('Signed in.');
       } catch (error) {
         setMessage(error.message || 'Could not log in.', 'error');
@@ -2779,6 +2828,7 @@
         }
         if (els.currentPassword) els.currentPassword.value = '';
         if (els.newPassword) els.newPassword.value = '';
+        if (payload.lkBridge) await bridgeSharedAccount();
         setMessage('Password updated.', 'success');
       } catch (error) {
         setMessage(error.message || 'Could not change password.', 'error');
@@ -2848,11 +2898,18 @@
       const authToken = getAuthToken();
       if (authToken) {
         try {
-          await fetch('/api/public/logout', {
+          const response = await fetch('/api/public/logout', {
             method: 'POST',
+            credentials: 'include',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(TypeoEvent.eventJson({ authToken })),
           });
+          const payload = await response.json().catch(() => ({}));
+          const accountsUrl = payload.lkAccountsUrl || localStorage.getItem('lk_accounts_url');
+          if (accountsUrl) {
+            localStorage.removeItem('lk_accounts_url');
+            await fetch(`${accountsUrl}/v1/logout`, { method: 'POST', credentials: 'include' }).catch(() => {});
+          }
         } catch (error) {
           // Still clear local session if the network call fails.
         }
