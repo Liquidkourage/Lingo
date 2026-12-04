@@ -1767,6 +1767,106 @@
       letter-spacing: 0.08em;
     }
 
+    .player-disclosure-btn {
+      display: block;
+      width: 100%;
+      min-height: 44px;
+      margin: 0.4rem 0 0.2rem;
+      padding: 0.55rem 0.75rem;
+      border: 0;
+      background: none;
+      color: rgba(255, 236, 180, 0.92);
+      font: inherit;
+      font-size: 0.86rem;
+      font-weight: 800;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .player-disclosure-btn:focus-visible {
+      outline: 3px solid var(--show-gold);
+      outline-offset: 3px;
+      border-radius: 8px;
+    }
+
+    .play-stage:not([data-phase="idle"]) .player-disclosure-btn {
+      display: none;
+    }
+
+    .player-disclosure-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+      background: rgba(0, 4, 12, 0.55);
+    }
+
+    .player-disclosure-modal.is-open {
+      display: flex;
+    }
+
+    body:has(#playerDisclosureModal.is-open) .player-disclosure-btn {
+      visibility: hidden;
+    }
+
+    .player-disclosure-card {
+      width: min(100%, 28rem);
+      max-height: min(28rem, calc(100dvh - 6rem));
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding: 16px 18px 22px;
+      border: 3px solid var(--show-gold);
+      border-radius: 18px;
+      background: #07101c;
+      color: #f4f7ff;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    .player-disclosure-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 8px;
+    }
+
+    .player-disclosure-header h2 {
+      margin: 0;
+      font-size: clamp(1.15rem, 4.2vw, 1.45rem);
+      font-weight: 800;
+      color: var(--show-gold-hot);
+    }
+
+    .player-disclosure-close {
+      width: 44px;
+      height: 44px;
+      min-width: 44px;
+      min-height: 44px;
+      border: 2px solid rgba(255, 204, 0, 0.55);
+      border-radius: 12px;
+      background: #120c00;
+      color: var(--show-gold-hot);
+      font: inherit;
+      font-size: 1.6rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .player-disclosure-body {
+      overflow-y: auto;
+    }
+
+    .player-disclosure-body p {
+      margin: 0;
+      font-size: 0.98rem;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+
     @media (max-width: 420px) {
       .word-tiles { gap: 0.35rem; }
       .play-stage[data-phase="guessing"] .meta-label,
@@ -2081,7 +2181,22 @@
       </section>
 
       <p id="message" class="message" aria-live="polite"></p>
+      <button id="playerDisclosureBtn" class="player-disclosure-btn" type="button" aria-haspopup="dialog" aria-controls="playerDisclosureModal">
+        Disclosures &amp; Credits
+      </button>
     </main>
+  </div>
+
+  <div id="playerDisclosureModal" class="player-disclosure-modal" hidden>
+    <div class="player-disclosure-card" role="dialog" aria-modal="true" aria-labelledby="playerDisclosureTitle">
+      <div class="player-disclosure-header">
+        <h2 id="playerDisclosureTitle">Disclosures &amp; Credits</h2>
+        <button id="playerDisclosureClose" class="player-disclosure-close" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="player-disclosure-body">
+        <p>While TYPEO was conceived, designed, and steered by creator Jay Borsom, its computer code was written entirely by generative AI development tools, which also performed much of the debugging, testing, and technical implementation under her direction.</p>
+      </div>
+    </div>
   </div>
 
   <script src="/bingo-shared.js"></script>
@@ -4672,6 +4787,31 @@
     els.lobbyToggle.addEventListener('click', toggleLobby);
     els.leaveGameBtn?.addEventListener('click', () => {
       confirmAndLeaveGame().catch(() => {});
+    });
+
+    const playerDisclosureBtn = document.getElementById('playerDisclosureBtn');
+    const playerDisclosureModal = document.getElementById('playerDisclosureModal');
+    const playerDisclosureClose = document.getElementById('playerDisclosureClose');
+    function setPlayerDisclosureOpen(open) {
+      if (!playerDisclosureModal) return;
+      playerDisclosureModal.classList.toggle('is-open', open);
+      playerDisclosureModal.hidden = !open;
+      playerDisclosureBtn?.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) {
+        playerDisclosureClose?.focus();
+      } else {
+        playerDisclosureBtn?.focus();
+      }
+    }
+    playerDisclosureBtn?.addEventListener('click', () => setPlayerDisclosureOpen(true));
+    playerDisclosureClose?.addEventListener('click', () => setPlayerDisclosureOpen(false));
+    playerDisclosureModal?.addEventListener('click', (event) => {
+      if (event.target === playerDisclosureModal) setPlayerDisclosureOpen(false);
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && playerDisclosureModal && !playerDisclosureModal.hidden) {
+        setPlayerDisclosureOpen(false);
+      }
     });
     els.hostMessageSend.addEventListener('click', () => {
       sendHostMessage().catch(() => {});
