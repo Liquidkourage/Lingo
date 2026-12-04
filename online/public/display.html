@@ -5262,11 +5262,6 @@
     const KIOSK_MODE = ["1", "true", "yes"].includes((urlParams.get("kiosk") || "").toLowerCase())
       || ["1", "true", "yes"].includes((urlParams.get("fs") || "").toLowerCase());
     const LAYOUT_DEBUG = ["borders", "layout", "1", "true", "yes"].includes((urlParams.get("debug") || "").toLowerCase());
-    const DEMO_CARD_LAYOUT = (urlParams.get("cards") || "").toLowerCase() === "portrait"
-      ? "portrait"
-      : (urlParams.get("cards") || "").toLowerCase() === "landscape"
-        ? "landscape"
-        : "";
     const LIVE_PLAYER_CARD_SKIN = "liquid";
     const DEMO_CHAMPION = "The Emperor's New Clone";
     const LINGO_AMBASSADOR_ALIASES = new Set(["jeewee"]);
@@ -5435,7 +5430,7 @@
         publicLetterMask: phase === "idle" ? "" : "L.N.O",
         publicKnownLetters: phase === "idle" || phase === "ended" ? "" : "GT",
         publicAbsentLetters: phase === "idle" || phase === "ended" ? "" : "BKR",
-        playerCardLayout: DEMO_CARD_LAYOUT || "landscape",
+        playerCardLayout: "portrait",
         guessWindowSeconds: 100,
         resultsWindowSeconds: 20,
         guessWindowOpenedAtIso: phase === "guessing"
@@ -5652,11 +5647,8 @@
       };
     }
 
-    function resolvePlayerCardLayout(state) {
-      if (DEMO_CARD_LAYOUT) return DEMO_CARD_LAYOUT;
-      return String(state && state.playerCardLayout || "").toLowerCase() === "portrait"
-        ? "portrait"
-        : "landscape";
+    function resolvePlayerCardLayout(_state) {
+      return "portrait";
     }
 
     const PUBLIC_DISPLAY_WIDTH = 1920;

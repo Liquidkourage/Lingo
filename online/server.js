@@ -319,8 +319,8 @@ function nowIso() {
   return new Date().toISOString();
 }
 
-function normalizedPlayerCardLayout(value) {
-  return String(value || "").trim().toLowerCase() === "portrait" ? "portrait" : "landscape";
+function normalizedPlayerCardLayout(_value) {
+  return "portrait";
 }
 
 function windowOpenedAtIso() {
