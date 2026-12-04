@@ -2152,7 +2152,7 @@
       min-width: 0;
       min-height: 0;
       height: auto;
-      padding: 13% 8% 11%;
+      padding: 12% 5% 9%;
       gap: 3px;
       font-size: 16px;
       border-radius: 9.4% / 4.8%;
@@ -3264,9 +3264,9 @@
       align-items: center;
       justify-content: center;
       width: 100%;
-      min-height: 44%;
+      min-height: 0;
       margin: 0;
-      padding: 0.12em 0 0.2em;
+      padding: 0;
     }
 
     .stage[data-phase="results"] .player-card[data-phone="true"] .pattern-cell,
@@ -3277,11 +3277,11 @@
       width: auto;
       height: auto;
       min-width: 0;
-      min-height: 32px;
-      max-height: 46cqh;
-      aspect-ratio: 0.78;
+      min-height: 0;
+      max-height: none;
+      aspect-ratio: 1;
       border-width: 2px;
-      border-radius: 0.2em;
+      border-radius: 22%;
     }
 
     .stage[data-phase="results"] .player-card[data-phone="true"] .pattern-symbol,
@@ -3295,16 +3295,25 @@
     }
 
     .phone-result-mark.is-solved {
-      gap: 0;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .phone-solved-tiles {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      gap: 3px;
     }
 
     .phone-result-mark.is-solved .phone-result-icon {
       display: flex;
-      width: min(58%, 3.4em);
+      width: min(34%, 2em);
       height: auto;
       aspect-ratio: 1;
-      color: #12e05a;
-      filter: drop-shadow(0 0 10px rgba(0, 255, 100, 0.65));
+      color: #3dde78;
+      filter: none;
     }
 
     .phone-result-mark.is-solved .phone-result-icon svg {
@@ -3561,11 +3570,11 @@
       padding: 0 0.15em;
       border-radius: 0;
       background: transparent;
-      color: #8b93a7;
+      color: #d5dbe8;
       font-family: "Segoe UI", system-ui, sans-serif;
-      font-size: clamp(7px, 5.4cqw, 11px);
+      font-size: clamp(10px, 5.6cqh, 13px);
       font-weight: 700;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.04em;
       line-height: 1.15;
       text-align: center;
       text-transform: uppercase;
@@ -3575,9 +3584,9 @@
     }
 
     .stage[data-phase="guessing"] .player-card[data-phone="true"][data-card-skin="liquid"][data-status="waiting"] .player-status {
-      color: #8b93a7;
+      color: #d5dbe8;
       font-weight: 700;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.04em;
       text-shadow: none;
     }
 
@@ -3593,7 +3602,7 @@
     .stage[data-phase="ended"] .player-card[data-phone="true"][data-status="locked"] .player-status {
       visibility: visible;
       background: transparent;
-      color: #9aa6c2;
+      color: #d5dbe8;
     }
 
     .stage[data-phase="results"] .player-card[data-phone="true"] .player-status.is-redundant,
@@ -3662,7 +3671,7 @@
       bottom: auto;
       grid-row: 3;
       flex: none;
-      align-self: center;
+      align-self: end;
       width: 100%;
       height: auto;
       min-height: 0;
@@ -3670,7 +3679,29 @@
       margin: 0;
       padding: 0;
       gap: 4px;
+      flex-wrap: wrap;
       transform: none;
+    }
+
+    .stage[data-phase="guessing"] .player-card[data-phone="true"] .pattern-row .phone-result-icon,
+    .stage[data-phase="results"] .player-card[data-phone="true"] .pattern-row .phone-result-icon,
+    .stage[data-phase="ended"] .player-card[data-phone="true"] .pattern-row .phone-result-icon {
+      flex: 0 0 100%;
+      display: flex;
+      justify-content: center;
+      width: 100%;
+      height: auto;
+      aspect-ratio: auto;
+      margin-top: 2px;
+      color: #3dde78;
+    }
+
+    .stage[data-phase="guessing"] .player-card[data-phone="true"] .pattern-row .phone-result-icon svg,
+    .stage[data-phase="results"] .player-card[data-phone="true"] .pattern-row .phone-result-icon svg,
+    .stage[data-phase="ended"] .player-card[data-phone="true"] .pattern-row .phone-result-icon svg {
+      width: min(34%, 2em);
+      height: auto;
+      aspect-ratio: 1;
     }
 
     .phone-slots {
@@ -3678,9 +3709,9 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      align-self: center;
+      align-self: end;
       width: 100%;
-      gap: 4px;
+      gap: 3px;
     }
 
     .phone-slot {
@@ -3688,8 +3719,8 @@
       width: calc((100% - 16px) / 5);
       aspect-ratio: 1;
       max-height: 100%;
-      border-radius: 0.32em;
-      border: 2px solid rgba(186, 196, 214, 0.55);
+      border-radius: 22%;
+      border: 2px solid rgba(232, 236, 244, 0.82);
       background: transparent;
       display: flex;
       align-items: center;
@@ -3727,10 +3758,11 @@
       max-width: none;
       max-height: 100%;
       aspect-ratio: 1;
-      border-radius: 0.28em;
+      border-radius: 22%;
       border-width: 2px;
     }
 
+    .stage[data-phase="guessing"] .player-card[data-phone="true"] .pattern-cell[data-mark="!"],
     .stage[data-phase="results"] .player-card[data-phone="true"] .pattern-cell[data-mark="!"],
     .stage[data-phase="ended"] .player-card[data-phone="true"] .pattern-cell[data-mark="!"] {
       background: #1f9d4a;
@@ -3752,6 +3784,7 @@
       box-shadow: none;
     }
 
+    .stage[data-phase="guessing"] .player-card[data-phone="true"] .pattern-cell[data-mark="!"] .pattern-symbol,
     .stage[data-phase="results"] .player-card[data-phone="true"] .pattern-cell[data-mark="!"] .pattern-symbol,
     .stage[data-phase="ended"] .player-card[data-phone="true"] .pattern-cell[data-mark="!"] .pattern-symbol,
     .stage[data-phase="results"] .player-card[data-phone="true"] .pattern-cell[data-mark="/"] .pattern-symbol,
@@ -3777,7 +3810,7 @@
     .stage[data-phase="results"] .player-card[data-phone="true"] .pattern-cell.is-ghost,
     .stage[data-phase="ended"] .player-card[data-phone="true"] .pattern-cell.is-ghost {
       background: transparent;
-      border: 2px solid rgba(255, 255, 255, 0.38);
+      border: 2px solid rgba(232, 236, 244, 0.82);
       box-shadow: none;
     }
 
@@ -3810,7 +3843,7 @@
     .stage[data-phase="guessing"] .player-card[data-phone="true"] .phone-result-mark.is-solved .phone-result-icon,
     .stage[data-phase="results"] .player-card[data-phone="true"] .phone-result-mark.is-solved .phone-result-icon,
     .stage[data-phase="ended"] .player-card[data-phone="true"] .phone-result-mark.is-solved .phone-result-icon {
-      width: min(52%, 3.2em);
+      width: min(34%, 2em);
       color: #3dde78;
       filter: none;
     }
@@ -7712,6 +7745,17 @@
       }
 
       const solvedNow = Boolean(player.solvedCurrentWord || player.isWinner || player.status === "solved");
+      const solvedPattern = body.querySelector(".pattern-row.reveal-letter-row");
+      if (phoneCard && solvedPattern && solvedNow && normalizedPattern === "!!!!!") {
+        if (!solvedPattern.querySelector(".phone-result-icon")) {
+          const icon = document.createElement("span");
+          icon.className = "phone-result-icon";
+          icon.innerHTML = patternMarkIcon("!");
+          solvedPattern.appendChild(icon);
+        }
+      } else {
+        solvedPattern?.querySelector(":scope > .phone-result-icon")?.remove();
+      }
       const resultMarkKind = !showRevealBoxes && card.dataset.phone === "true"
         ? (
           solvedNow
@@ -7730,10 +7774,19 @@
           resultMark.className = `phone-result-mark is-${resultMarkKind}`;
           resultMark.replaceChildren();
           if (resultMarkKind === "solved") {
+            const tiles = document.createElement("div");
+            tiles.className = "phone-solved-tiles";
+            for (let index = 0; index < 5; index += 1) {
+              const cell = document.createElement("span");
+              cell.className = "pattern-cell";
+              cell.dataset.mark = "!";
+              cell.innerHTML = `<span class="pattern-symbol">${patternMarkIcon("!")}</span>`;
+              tiles.appendChild(cell);
+            }
             const icon = document.createElement("span");
             icon.className = "phone-result-icon";
             icon.innerHTML = patternMarkIcon("!");
-            resultMark.appendChild(icon);
+            resultMark.append(tiles, icon);
           } else {
             for (let index = 0; index < 5; index += 1) {
               const ghost = document.createElement("span");
