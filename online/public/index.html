@@ -1958,6 +1958,7 @@
                 <input id="guestDisplayName" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="How you appear on the venue screen" />
               </div>
               <div class="auth-actions">
+                <button id="useSharedNameBtn" class="secondary" type="button" hidden style="min-height:44px">Use this name</button>
                 <button id="guestJoinBtn" class="good" type="submit">Join game</button>
               </div>
               <p class="auth-hint">A guest name is only for this show. Leaving removes you from the board, and nothing is saved to an account.</p>
@@ -2022,7 +2023,8 @@
               <summary>Account</summary>
               <p class="auth-hint" id="accountEmailLine"></p>
               <div class="auth-field">
-                <label for="profileDisplayName">Display name</label>
+                <label for="profileDisplayName">Your name</label>
+                <p class="auth-hint">This is the name offered when you join a game. Saving it does not change the name already on the board.</p>
                 <input id="profileDisplayName" type="text" maxlength="40" autocomplete="nickname" />
               </div>
               <div class="auth-field" id="profileEmailField" hidden>
@@ -2257,6 +2259,7 @@
       authLoginForm: document.getElementById('authLoginForm'),
       authRegisterForm: document.getElementById('authRegisterForm'),
       guestDisplayName: document.getElementById('guestDisplayName'),
+      useSharedNameBtn: document.getElementById('useSharedNameBtn'),
       joinCodeInput: document.getElementById('joinCodeInput'),
       joinCodeField: document.getElementById('joinCodeField'),
       guestJoinBtn: document.getElementById('guestJoinBtn'),
@@ -3072,6 +3075,28 @@
         accountUsername = payload.player.displayName;
       }
       return payload;
+    }
+
+    async function offerSharedName() {
+      try {
+        const configResponse = await fetch('/api/public/lk-config');
+        if (!configResponse.ok) return;
+        const config = await configResponse.json();
+        if (!config.lkAccountsUrl) return;
+        const response = await fetch(`${config.lkAccountsUrl}/v1/me`, { credentials: 'include' });
+        const body = await response.json().catch(() => ({}));
+        const name = body.user && body.user.displayName ? String(body.user.displayName).trim() : '';
+        if (!name || !els.useSharedNameBtn) return;
+        els.useSharedNameBtn.hidden = false;
+        els.useSharedNameBtn.onclick = () => {
+          if (els.guestDisplayName) els.guestDisplayName.value = name.slice(0, 40);
+        };
+        if (els.guestDisplayName && !els.guestDisplayName.value.trim() && !isViewerJoined()) {
+          els.guestDisplayName.value = name.slice(0, 40);
+        }
+      } catch {
+        /* joining still works without the saved name */
+      }
     }
 
     async function joinAsGuest(event) {
@@ -4916,6 +4941,7 @@
       if (els.guestDisplayName && getGuestDisplayName()) {
         els.guestDisplayName.value = getGuestDisplayName();
       }
+      offerSharedName().catch(() => {});
 
       const joinCode = activeJoinCode();
       if (!joinCode) {

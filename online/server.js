@@ -869,26 +869,13 @@ async function upsertLobbyPlayerForUser(sessionId, user, client = pool, clientId
   if (cid) {
     const guestSeat = await getPlayerByClientId(sessionId, cid, client);
     if (guestSeat && !guestSeat.user_id) {
-      const conflict = await client.query(
-        `select id
-         from players
-         where session_id = $1
-           and normalized_display_name = $2
-           and id <> $3`,
-        [sessionId, normalized, guestSeat.id],
-      );
-      if (conflict.rows.length) {
-        throw new Error("That name is already taken in this session.");
-      }
       const updated = await client.query(
         `update players
-         set display_name = $1,
-             normalized_display_name = $2,
-             user_id = $3,
+         set user_id = $1,
              updated_at = now()
-         where id = $4
+         where id = $2
          returning *`,
-        [displayName, normalized, userId, guestSeat.id],
+        [userId, guestSeat.id],
       );
       await playerAccounts.recordShowJoin(client, userId, sessionId);
       return ensurePlayerToken(updated.rows[0], client);
@@ -3291,29 +3278,6 @@ app.post("/api/public/update-profile", async (req, res) => {
       [profileDisplayName, email, user.id],
     );
     const updated = result.rows[0];
-    const state = await getState(db);
-    const seat = await getPlayerByUserId(state.session_id, updated.id, db);
-    if (seat && seat.normalized_display_name !== normalizePlayerKey(profileDisplayName)) {
-      const conflict = await db.query(
-        `select id
-         from players
-         where session_id = $1
-           and normalized_display_name = $2
-           and id <> $3`,
-        [state.session_id, normalizePlayerKey(profileDisplayName), seat.id],
-      );
-      if (conflict.rows.length) {
-        throw new Error("That name is already taken in this session.");
-      }
-      await db.query(
-        `update players
-         set display_name = $1,
-             normalized_display_name = $2,
-             updated_at = now()
-         where id = $3`,
-        [profileDisplayName, normalizePlayerKey(profileDisplayName), seat.id],
-      );
-    }
     await db.query("commit");
     try {
       await lkAccounts.pushProfile(updated);
