@@ -2006,18 +2006,19 @@
       grid-template-rows: repeat(var(--live-rows, 2), minmax(0, var(--live-card-h, 1fr)));
       justify-content: center;
       align-content: center;
-      place-items: stretch;
+      place-items: center;
     }
 
     .stage[data-card-layout="portrait"][data-phase="guessing"] .player-card,
     .stage[data-card-layout="portrait"][data-phase="results"] .player-card,
     .stage[data-card-layout="portrait"][data-phase="ended"] .player-card {
-      width: 100%;
-      height: 100%;
-      max-width: none;
-      max-height: none;
-      aspect-ratio: auto;
-      justify-self: stretch;
+      width: var(--live-card-w, 100%);
+      height: var(--live-card-h, 100%);
+      max-width: var(--live-card-w, 100%);
+      max-height: var(--live-card-h, 100%);
+      aspect-ratio: 569 / 1096;
+      justify-self: center;
+      align-self: center;
       font-size: clamp(11px, 8.5cqh, 34px);
     }
 
@@ -2059,7 +2060,7 @@
       z-index: 8;
       width: 100%;
       height: 100%;
-      object-fit: fill;
+      object-fit: contain;
       pointer-events: none;
       user-select: none;
     }
@@ -5683,6 +5684,8 @@
       };
     }
 
+    const PHONE_CARD_ASPECT = 569 / 1096;
+
     function packPortraitCards(count, boxW, boxH) {
       const n = Math.max(1, count);
       const gap = boxW >= 1400 ? 14 : boxW >= 900 ? 10 : 8;
@@ -5697,9 +5700,10 @@
         const cellH = (boxH - gap * Math.max(0, rows - 1)) / rows;
         if (cellW < 52 || cellH < 72) continue;
         let cardW = cellW;
-        let cardH = cellH;
-        if (cardW / cardH > 0.92) {
-          cardW = cardH * 0.92;
+        let cardH = cardW / PHONE_CARD_ASPECT;
+        if (cardH > cellH) {
+          cardH = cellH;
+          cardW = cardH * PHONE_CARD_ASPECT;
         }
         if (cardW < 52 || cardH < 72) continue;
         const area = cardW * cardH;
