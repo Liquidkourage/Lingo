@@ -2978,7 +2978,6 @@ async function serializePublicDisplayPlayer(player, state, client = pool, contex
   const currentRound = Number(state.round_number || 0);
   const phase = String(state.phase || "idle");
   const windowSubmission = context.windowSubmission || null;
-  const hasAnyRoundSubmission = Boolean(context.hasAnyRoundSubmission);
   const useWindowSubmission = (phase === "results" || phase === "ended") && windowSubmission;
 
   let submittedThisRound = Number(player.roundNumber || 0) === currentRound && !!player.currentGuess;
@@ -3033,7 +3032,7 @@ async function serializePublicDisplayPlayer(player, state, client = pool, contex
       statusText = "Congratulations!";
       cardTone = "solved";
     } else if (!submittedThisRound) {
-      statusText = hasAnyRoundSubmission ? "Missed this guess" : "No guess this round";
+      statusText = "No guess this round";
     } else if (!guessIsLegal) {
       status = "invalid";
       statusText = "Not a word…";
@@ -3069,7 +3068,6 @@ async function loadDisplayPlayerSubmissionContext(state, client = pool) {
   const round = Number(state.round_number || 0);
   const windowSeq = Number(state.guess_window_seq || 0);
   const windowSubmissions = new Map();
-  const roundSubmissionCounts = new Map();
 
   if ((phase === "results" || phase === "ended") && round && windowSeq) {
     const result = await client.query(
@@ -3081,22 +3079,20 @@ async function loadDisplayPlayerSubmissionContext(state, client = pool) {
     );
     for (const row of result.rows) {
       const playerId = Number(row.player_id);
-      roundSubmissionCounts.set(playerId, (roundSubmissionCounts.get(playerId) || 0) + 1);
       if (Number(row.guess_window_seq || 0) === windowSeq) {
         windowSubmissions.set(playerId, row);
       }
     }
   }
 
-  return { windowSubmissions, roundSubmissionCounts };
+  return { windowSubmissions };
 }
 
 async function getPublicDisplayPlayers(state, client = pool) {
   const players = await listPlayers(state.session_id, client);
-  const { windowSubmissions, roundSubmissionCounts } = await loadDisplayPlayerSubmissionContext(state, client);
+  const { windowSubmissions } = await loadDisplayPlayerSubmissionContext(state, client);
   return Promise.all(players.map((player) => serializePublicDisplayPlayer(player, state, client, {
     windowSubmission: windowSubmissions.get(Number(player.id)) || null,
-    hasAnyRoundSubmission: (roundSubmissionCounts.get(Number(player.id)) || 0) > 0,
   })));
 }
 

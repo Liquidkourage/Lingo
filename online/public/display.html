@@ -2016,7 +2016,7 @@
       height: var(--live-card-h, 100%);
       max-width: var(--live-card-w, 100%);
       max-height: var(--live-card-h, 100%);
-      aspect-ratio: 569 / 1096;
+      aspect-ratio: 0.56;
       justify-self: center;
       align-self: center;
       font-size: clamp(11px, 8.5cqh, 34px);
@@ -6168,7 +6168,7 @@
       };
     }
 
-    const PHONE_CARD_ASPECT = 569 / 1096;
+    const PHONE_CARD_ASPECT = 0.56;
 
     function packPortraitCards(count, boxW, boxH) {
       const n = Math.max(1, count);
@@ -7432,7 +7432,7 @@
       if (raw === "Waiting for guess") return "Waiting";
       if (raw === "Locked in") return "Locked";
       if (raw === "Congratulations!") return "Solved";
-      if (raw === "No guess this round") return "No guess";
+      if (raw === "No guess this round" || raw === "Missed this guess") return "No guess";
       if (raw === "Not a word…") return "Not a word";
       if (raw === "Round result") return "";
       return raw;
