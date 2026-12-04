@@ -2046,15 +2046,15 @@
     .stage[data-phase="guessing"] .player-card[data-phone="true"],
     .stage[data-phase="results"] .player-card[data-phone="true"],
     .stage[data-phase="ended"] .player-card[data-phone="true"] {
-      --phone-r: 12.5% / 6.4%;
-      --phone-screen-r: 10.5% / 5.4%;
+      --phone-r: 13% / 6.6%;
+      --phone-screen-r: 9.2% / 4.8%;
       padding: 0;
       border-radius: var(--phone-r);
-      background: #070708;
+      background: #0b0c0e;
       box-shadow:
-        inset 0 0 0 1.5px #f3f5f7,
-        inset 0 0 0 3px #8e949c,
-        inset 1px 1px 0 rgba(255, 255, 255, 0.45),
+        inset 0 0 0 2px #f4f6f8,
+        inset 0 0 0 5px #a7aeb6,
+        inset 0 0 0 7px #5c636c,
         0 8px 14px rgba(0, 0, 0, 0.32);
     }
 
@@ -2074,16 +2074,18 @@
     }
 
     .phone-island {
-      top: 4.15%;
+      top: 11.4%;
       left: 50%;
       z-index: 5;
-      width: 34%;
-      height: 3.15%;
-      min-height: 7px;
+      width: 38%;
+      height: 4.1%;
+      min-height: 8px;
       border-radius: 999px;
       background: #050506;
       transform: translateX(-50%);
-      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.08),
+        inset 0 0 0 1px rgba(0, 0, 0, 0.8);
     }
 
     .phone-island::after {
@@ -2099,56 +2101,56 @@
     }
 
     .phone-home {
-      bottom: 3.5%;
+      bottom: 10.2%;
       left: 50%;
       z-index: 5;
-      width: 34%;
-      height: 0.85%;
+      width: 36%;
+      height: 1.15%;
       min-height: 3px;
-      max-height: 5px;
+      max-height: 6px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.82);
+      background: rgba(255, 255, 255, 0.88);
       transform: translateX(-50%);
     }
 
     .phone-side-vol,
     .phone-side-power {
       z-index: 5;
-      width: 2.4%;
-      min-width: 2px;
-      background: linear-gradient(90deg, #f7f8fa 0%, #9aa0a8 42%, #3c4148 100%);
+      width: 3.4%;
+      min-width: 3px;
+      background: linear-gradient(90deg, #2a2e34 0%, #8d939c 55%, #f7f8fa 100%);
     }
 
     .phone-side-vol {
       left: 0;
-      top: 18%;
-      height: 7.2%;
-      border-radius: 1px 0 0 1px;
+      top: 22%;
+      height: 8%;
+      border-radius: 2px 0 0 2px;
     }
 
     .phone-side-vol.is-lower {
-      top: 26.4%;
+      top: 32%;
     }
 
     .phone-side-power {
       right: 0;
-      top: 22%;
-      height: 12%;
-      border-radius: 0 1px 1px 0;
-      background: linear-gradient(270deg, #f7f8fa 0%, #9aa0a8 42%, #3c4148 100%);
+      top: 26%;
+      height: 13%;
+      border-radius: 0 2px 2px 0;
+      background: linear-gradient(270deg, #2a2e34 0%, #8d939c 55%, #f7f8fa 100%);
     }
 
     .phone-screen {
       position: absolute;
       z-index: 1;
-      inset: 2.7% 3.5% 2.5% 3.5%;
+      inset: 9.4% 8.6% 8.4% 8.6%;
       display: block;
       width: auto;
       min-width: 0;
       min-height: 0;
       height: auto;
       padding: 0;
-      border-radius: 10.5% / 5.4%;
+      border-radius: 9.4% / 4.8%;
       overflow: hidden;
       background: #0c0d11;
       box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
@@ -2196,13 +2198,13 @@
     .stage[data-phase="guessing"] .player-card[data-phone="true"][data-card-skin="liquid"],
     .stage[data-phase="results"] .player-card[data-phone="true"][data-card-skin="liquid"],
     .stage[data-phase="ended"] .player-card[data-phone="true"][data-card-skin="liquid"] {
-      background: #070708;
+      background: #0b0c0e;
       border-width: 0;
-      border-radius: var(--phone-r, 12.5% / 6.4%);
+      border-radius: var(--phone-r, 13% / 6.6%);
       box-shadow:
-        inset 0 0 0 1.5px #f3f5f7,
-        inset 0 0 0 3px #8e949c,
-        inset 1px 1px 0 rgba(255, 255, 255, 0.45),
+        inset 0 0 0 2px #f4f6f8,
+        inset 0 0 0 5px #a7aeb6,
+        inset 0 0 0 7px #5c636c,
         0 8px 14px rgba(0, 0, 0, 0.32);
     }
 
@@ -3423,11 +3425,11 @@
       opacity: 1 !important;
       filter: none !important;
       animation: none !important;
-      background: #070708 !important;
+      background: #0b0c0e !important;
       box-shadow:
-        inset 0 0 0 1.5px #f3f5f7,
-        inset 0 0 0 3px #8e949c,
-        inset 1px 1px 0 rgba(255, 255, 255, 0.45),
+        inset 0 0 0 2px #f4f6f8,
+        inset 0 0 0 5px #a7aeb6,
+        inset 0 0 0 7px #5c636c,
         0 8px 14px rgba(0, 0, 0, 0.32) !important;
     }
 
@@ -3459,9 +3461,9 @@
     .stage[data-phase="results"] .player-card[data-phone="true"] .player-name,
     .stage[data-phase="ended"] .player-card[data-phone="true"] .player-name {
       position: absolute;
-      top: 15%;
-      left: 6%;
-      right: 6%;
+      top: 20%;
+      left: 5%;
+      right: 5%;
       z-index: 2;
       flex: none;
       height: 24%;
@@ -3492,8 +3494,8 @@
     .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-balls,
     .stage[data-phase="results"] .player-card[data-phone="true"] .player-balls,
     .stage[data-phase="ended"] .player-card[data-phone="true"] .player-balls {
-      top: 5.6%;
-      right: 7%;
+      top: 12.2%;
+      right: 12%;
       z-index: 6;
       width: auto;
       height: auto;
@@ -3503,7 +3505,7 @@
       padding: 0 0.28em;
       border-radius: 999px;
       font-family: "Segoe UI", system-ui, sans-serif;
-      font-size: clamp(11px, 11cqw, 16px);
+      font-size: clamp(9px, 9cqw, 14px);
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       color: #f7f8fa !important;
@@ -3526,31 +3528,33 @@
     .stage[data-phase="results"] .player-card[data-phone="true"] .player-status,
     .stage[data-phase="ended"] .player-card[data-phone="true"] .player-status {
       position: absolute;
-      top: 40%;
-      left: 8%;
-      right: 8%;
+      top: 43%;
+      left: 10%;
+      right: 10%;
       bottom: auto;
       z-index: 2;
       display: flex;
       align-items: center;
       justify-content: center;
       width: auto;
-      height: 1.35em;
-      min-height: 1.35em;
+      height: auto;
+      min-height: 1.2em;
+      max-height: 22%;
       margin: 0;
-      padding: 0 0.4em;
-      border-radius: 999px;
+      padding: 0.12em 0.35em;
+      border-radius: 0.55em;
       background: transparent;
       color: #d5d8de;
       font-family: "Segoe UI", system-ui, sans-serif;
-      font-size: clamp(11px, 9.5cqw, 15px);
+      font-size: clamp(8px, 6.4cqw, 13px);
       font-weight: 650;
-      letter-spacing: 0.04em;
-      line-height: 1;
-      text-transform: uppercase;
+      letter-spacing: 0;
+      line-height: 1.15;
+      text-align: center;
+      text-transform: none;
       text-shadow: none;
       overflow: hidden;
-      white-space: nowrap;
+      white-space: normal;
     }
 
     .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-status:empty,
@@ -6758,8 +6762,9 @@
       const width = nameEl.clientWidth;
       const height = nameEl.clientHeight;
       if (width < 12 || height < 8) return;
+      const onPhone = Boolean(nameEl.closest('.player-card[data-phone="true"]'));
       const preferredMin = 16;
-      const hardMin = 14;
+      const hardMin = onPhone ? 8 : 14;
       const maxSize = Math.min(28, Math.max(preferredMin, Math.min(width * 0.22, height * 0.42)));
       const wordCount = text.split(/\s+/).filter(Boolean).length;
       const heightLines = Math.max(1, Math.floor(height / (hardMin * 1.28)));
@@ -6803,16 +6808,30 @@
         }
         return best;
       };
+      const shrinkSingleLine = (px) => {
+        apply(px, 1);
+        const probe = document.createElement("span");
+        const textStyle = getComputedStyle(textEl);
+        probe.textContent = text;
+        probe.style.cssText = "position:absolute;left:0;top:0;visibility:hidden;white-space:nowrap;pointer-events:none;";
+        probe.style.font = textStyle.font;
+        probe.style.letterSpacing = textStyle.letterSpacing;
+        document.body.appendChild(probe);
+        const textW = probe.offsetWidth;
+        probe.remove();
+        const boxStyle = getComputedStyle(nameEl);
+        const padX = (parseFloat(boxStyle.paddingLeft) || 0) + (parseFloat(boxStyle.paddingRight) || 0);
+        const contentW = Math.max(1, nameEl.clientWidth - padX);
+        if (textW > contentW + 0.5) {
+          apply(Math.max(6, px * (contentW / textW) * 0.98), 1);
+        }
+      };
       if (maxLines <= 1 || wordCount === 1) {
         if (wordCount === 1 && text.length >= 10) {
           nameEl.style.letterSpacing = "-0.05em";
         }
         const one = largest(1, hardMin);
-        if (one >= hardMin) {
-          apply(one, 1);
-          return;
-        }
-        apply(hardMin, 1);
+        shrinkSingleLine(one >= hardMin ? one : hardMin);
         return;
       }
       nameEl.style.removeProperty("letter-spacing");
