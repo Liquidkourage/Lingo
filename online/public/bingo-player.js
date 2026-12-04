@@ -453,13 +453,13 @@
 
         if (isWinner) {
           if (els.budgetLine) {
-            els.budgetLine.textContent = "You won bingo! Your TYPEO balls set the call window you had to beat.";
+            els.budgetLine.textContent = "You won bingo! Your TYPE-O balls set the call window you had to beat.";
           }
           if (els.bingoBtn) els.bingoBtn.disabled = true;
           setStatus("Congratulations!", "success");
         } else if (ballsEarned < 1) {
           if (els.budgetLine) {
-            els.budgetLine.textContent = "You need at least 1 ball from TYPEO to be eligible for bingo.";
+            els.budgetLine.textContent = "You need at least 1 ball from TYPE-O to be eligible for bingo.";
           }
           if (els.bingoBtn) els.bingoBtn.disabled = true;
           setStatus("", "");

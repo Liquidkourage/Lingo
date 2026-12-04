@@ -1,6 +1,6 @@
-# TYPEO Online (Railway + Postgres)
+# TYPE-O Online (Railway + Postgres)
 
-This is the **current online platform** for TYPEO.
+This is the **current online platform** for TYPE-O.
 
 This folder contains the Railway/Postgres browser app for live venue games.
 

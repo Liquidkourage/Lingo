@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TYPEO Bingo — Your card</title>
+  <title>TYPE-O Bingo — Your card</title>
   <link rel="stylesheet" href="/typeo-brand.css" />
   <style>
     :root {
@@ -155,8 +155,8 @@
 </head>
 <body class="bingo-page">
   <div class="wrap">
-    <h1><span class="brand-typeo"><span class="brand-typeo-type">TYPE</span><span class="brand-typeo-o">O</span></span> Bingo</h1>
-    <p class="sub">The finale after TYPEO — get a line before your ball budget runs out, then tap BINGO!</p>
+    <h1><span class="brand-typeo"><span class="brand-typeo-type">TYPE</span><span class="brand-typeo-hyphen">-</span><span class="brand-typeo-o">O</span></span> Bingo</h1>
+    <p class="sub">The finale after TYPE-O — get a line before your ball budget runs out, then tap BINGO!</p>
     <div class="mark-mode" role="radiogroup" aria-label="Bingo card mark mode">
       <label>
         <input type="radio" name="bingoMarkMode" id="markModeAuto" value="auto" checked />
@@ -170,7 +170,7 @@
     <p class="auto-mark-note" id="autoMarkNote"></p>
 
     <div class="panel" id="infoPanel">
-      <p class="budget" id="budgetLine">Join TYPEO first to load your ball budget.</p>
+      <p class="budget" id="budgetLine">Join TYPE-O first to load your ball budget.</p>
       <div class="last-call" id="lastCall">—</div>
       <p id="status" class="message" aria-live="polite"></p>
       <div class="row">
@@ -239,7 +239,7 @@
     });
 
     if (!gameId) {
-      els.status.textContent = "Missing ?game= in the link. Open the main TYPEO play page — bingo appears there automatically.";
+      els.status.textContent = "Missing ?game= in the link. Open the main TYPE-O play page — bingo appears there automatically.";
       els.status.className = "message error";
     } else {
       player.refresh()

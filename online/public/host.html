@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TYPEO — Host</title>
+  <title>TYPE-O — Host</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -1546,7 +1546,7 @@
     <div class="host-shell">
       <div class="host-topbar">
         <div class="host-brand">
-          <img class="host-logo" src="/assets/typeo-wordmark-compact.svg" width="132" height="27" alt="TYPEO" />
+          <img class="host-logo" src="/assets/typeo-wordmark-compact.svg" width="132" height="27" alt="TYPE-O" />
           <div class="host-brand-text">
             <p class="host-title">Host control</p>
             <div class="phase-badge" id="phaseBadge">Stand by</div>
@@ -1828,7 +1828,7 @@
               <summary>Host runbook</summary>
               <p style="margin:0.45rem 0 0;font-size:0.82rem;line-height:1.45;color:rgba(200,220,245,0.82);">
                 Hard reset before doors. Set word or queue, then Start round. Reveal results when ready or let auto-reveal run.
-                Communism adds a ball to everyone. Start bingo when TYPEO ends — phones switch automatically.
+                Communism adds a ball to everyone. Start bingo when TYPE-O ends — phones switch automatically.
               </p>
             </details>
           </div>
@@ -1853,7 +1853,7 @@
         <button class="secondary" type="button" data-close-modal>Close</button>
       </div>
       <div class="host-modal-body">
-        <p class="panel-copy">Finale after TYPEO. Call balls here with <strong>Call next</strong> (manual) or switch to <strong>Auto-call</strong>. Player cards mark themselves; they only tap BINGO!</p>
+        <p class="panel-copy">Finale after TYPE-O. Call balls here with <strong>Call next</strong> (manual) or switch to <strong>Auto-call</strong>. Player cards mark themselves; they only tap BINGO!</p>
         <div class="flow-actions">
           <button id="startBingoBtn" class="good btn-flow" type="button">Start bingo game</button>
           <button id="endBingoBtn" class="danger btn-flow" type="button">End bingo</button>
@@ -2384,7 +2384,7 @@
     function rosterBingoDetail(player) {
       const bingo = player.bingo;
       if (!bingo) return '';
-      if (bingo.ballsEarned < 1) return 'Needs TYPEO balls';
+      if (bingo.ballsEarned < 1) return 'Needs TYPE-O balls';
       return `${bingo.budgetRemaining} call${bingo.budgetRemaining === 1 ? '' : 's'} left`;
     }
 
