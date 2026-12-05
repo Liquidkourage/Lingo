@@ -144,7 +144,7 @@
     <form id="lobbyForm">
       <div class="lobby-field">
         <label for="joinCodeInput">Join code</label>
-        <input id="joinCodeInput" class="join-code-input" type="text" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="CRANE" required />
+        <input id="joinCodeInput" class="join-code-input" type="text" inputmode="numeric" maxlength="4" autocomplete="off" spellcheck="false" placeholder="4821" required />
       </div>
       <div class="lobby-actions">
         <button type="submit">Continue</button>
@@ -163,9 +163,12 @@
     const input = document.getElementById('joinCodeInput');
 
     const stored = TypeoEvent.storedJoinCode();
-    if (stored && stored !== TypeoEvent.DEFAULT_EVENT_CODE) {
+    if (stored && stored !== TypeoEvent.DEFAULT_EVENT_CODE && TypeoEvent.isJoinCodeFormat(stored)) {
       input.value = TypeoEvent.formatJoinCodeDisplay(stored);
     }
+    input.addEventListener('input', () => {
+      input.value = input.value.replace(/\D/g, '').slice(0, 4);
+    });
 
     function goToPlay(joinCode) {
       const code = String(joinCode || '').trim().toLowerCase();

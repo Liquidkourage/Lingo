@@ -3185,7 +3185,7 @@ app.post("/api/public/display-room", async (req, res) => {
     if (raw) {
       const requested = normalizeEventCode(raw);
       if (!requested || requested === DEFAULT_EVENT_CODE) {
-        res.status(400).json({ ok: false, error: "Type the 5-letter game code from the host." });
+        res.status(400).json({ ok: false, error: "The public code is 4 digits." });
         return;
       }
       const existing = await pool.query(
@@ -5091,7 +5091,7 @@ app.use((req, res, next) => {
     next();
     return;
   }
-  const joinMatch = req.path.match(/^\/join\/([a-z]{5})$/i);
+  const joinMatch = req.path.match(/^\/join\/(\d{4})$/);
   if (joinMatch) {
     res.redirect(302, "/play");
     return;

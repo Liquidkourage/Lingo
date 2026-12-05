@@ -1600,7 +1600,7 @@
         <div class="host-connect">
           <div class="field">
             <label for="eventCodeInput">Join code</label>
-            <input id="eventCodeInput" type="text" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Code on the venue screen" />
+            <input id="eventCodeInput" type="text" inputmode="numeric" maxlength="4" autocomplete="off" spellcheck="false" placeholder="4 digits on the venue screen" />
           </div>
           <div class="field">
             <label for="adminKey">Admin key</label>
@@ -2189,13 +2189,13 @@
 
     function isValidJoinCode(code) {
       const normalized = String(code || '').trim().toLowerCase();
-      return normalized === 'default' || /^[a-z]{5}$/.test(normalized);
+      return normalized === 'default' || /^\d{4}$/.test(normalized);
     }
 
     function normalizeHostJoinCode(code) {
       const normalized = String(code || '').trim().toLowerCase();
       if (normalized === 'default') return 'default';
-      if (/^[a-z]{5}$/.test(normalized)) return normalized;
+      if (/^\d{4}$/.test(normalized)) return normalized;
       return 'default';
     }
 
@@ -2364,7 +2364,7 @@
     async function createChosenEvent(code) {
       const chosen = normalizeHostJoinCode(code || typedJoinCode());
       if (!chosen || chosen === 'default' || !isValidJoinCode(chosen)) {
-        throw new Error('Type a 5-letter word to set the game code.');
+        throw new Error('Type a 4-digit code.');
       }
       const response = await adminFetch('/api/admin/create-event', {
         method: 'POST',
@@ -3545,7 +3545,7 @@
         setStoredKey(key);
         const typed = typedJoinCode();
         if (!typed || !isValidJoinCode(typed)) {
-          setStatus(els.connectStatus, 'Enter the 5-letter code from the venue screen.', 'error');
+          setStatus(els.connectStatus, 'Enter the 4-digit code from the venue screen.', 'error');
           return;
         }
         applyHostEventCode(typed);
@@ -3871,7 +3871,7 @@
 
     els.eventCodeInput?.addEventListener('input', () => {
       if (!els.eventCodeInput) return;
-      els.eventCodeInput.value = els.eventCodeInput.value.replace(/[^a-z]/gi, '').slice(0, 5).toUpperCase();
+      els.eventCodeInput.value = els.eventCodeInput.value.replace(/\D/g, '').slice(0, 4);
     });
 
     wireHostModals();

@@ -1,7 +1,6 @@
+const crypto = require("crypto");
 const fs = require("fs/promises");
 const path = require("path");
-
-const { isFiveLetterWord, isLegalWord, normalizeWordInput } = require("./words");
 
 const blocklistFilePath = path.join(__dirname, "data", "event-code-blocklist.txt");
 const DEFAULT_EVENT_CODE = "default";
@@ -49,7 +48,7 @@ function isEventCodeFormat(code) {
   if (normalized === DEFAULT_EVENT_CODE) {
     return true;
   }
-  return /^[a-z]{5}$/.test(normalized);
+  return /^\d{4}$/.test(normalized);
 }
 
 function formatEventCode(code) {
@@ -57,8 +56,8 @@ function formatEventCode(code) {
   if (normalized === DEFAULT_EVENT_CODE) {
     return normalized;
   }
-  if (!/^[a-z]{5}$/.test(normalized)) {
-    throw new Error("Join code must be exactly 5 letters.");
+  if (!/^\d{4}$/.test(normalized)) {
+    throw new Error("The public code is 4 digits.");
   }
   return normalized;
 }
@@ -91,53 +90,29 @@ async function loadEventCodeBlocklist(filePath = blocklistFilePath) {
   ]);
 }
 
-async function validateEventCode(db, code, options = {}) {
+async function validateEventCode(_db, code, options = {}) {
   const normalized = formatEventCode(code);
   if (normalized === DEFAULT_EVENT_CODE) {
     if (options.allowDefault === false) {
-      throw new Error("Pick a 5-letter join code from the dictionary.");
+      throw new Error("Type a 4-digit public code.");
     }
     return normalized;
-  }
-
-  const word = normalizeWordInput(normalized);
-  if (!isFiveLetterWord(word)) {
-    throw new Error("Join code must be exactly 5 letters.");
-  }
-  if (isReservedEventCode(normalized)) {
-    throw new Error("That join code is reserved. Pick another word.");
-  }
-  if (isBlockedEventCode(normalized)) {
-    throw new Error("That word cannot be used as a join code. Pick another.");
-  }
-  if (!(await isLegalWord(db, word))) {
-    throw new Error("Join code must be a legal 5-letter dictionary word.");
   }
   return normalized;
 }
 
-async function pickRandomEventCode(db, client = db) {
-  const used = await client.query("select lower(event_code) as event_code from app_state");
-  const exclude = new Set([
-    ...blockedEventCodes,
-    ...RESERVED_EVENT_CODES,
-    ...used.rows.map((row) => String(row.event_code || "").trim().toLowerCase()).filter(Boolean),
-  ]);
-
-  const result = await client.query(
-    `select word
-     from words
-     where not (lower(word) = any($1::text[]))
-     order by random()
-     limit 1`,
-    [[...exclude]],
+async function pickRandomEventCode(_db, client = _db) {
+  const used = await client.query("select event_code from app_state");
+  const taken = new Set(
+    used.rows.map((row) => String(row.event_code || "").trim()).filter((code) => /^\d{4}$/.test(code)),
   );
-
-  const word = result.rows[0]?.word;
-  if (!word) {
-    throw new Error("No join codes left. Remove an old event or expand the word list.");
+  for (let attempt = 0; attempt < 10000; attempt += 1) {
+    const code = String(crypto.randomInt(0, 10000)).padStart(4, "0");
+    if (!taken.has(code)) {
+      return code;
+    }
   }
-  return String(word).trim().toLowerCase();
+  throw new Error("No public codes left. Remove an old event.");
 }
 
 function joinPlayUrl(basePlayUrl) {
@@ -149,7 +124,7 @@ function displayJoinCode(eventCode) {
   if (!code || code === DEFAULT_EVENT_CODE) {
     return "";
   }
-  return code.toUpperCase();
+  return /^\d{4}$/.test(code) ? code : code.toUpperCase();
 }
 
 module.exports = {
