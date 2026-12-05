@@ -114,8 +114,11 @@
   const HUG_FOOT_Y = 172;
   const HUG_MOUTH_X = 97.5;
   const HUG_MOUTH_Y = 39.3;
-  const HUG_HOLD_STEPS = 9;
-  const HUG_OPEN_STEPS = 14;
+  const HUG_HOLD_STEPS = 6;
+  const HUG_OPEN_STEPS = 10;
+  const TWEEN_RISE_STEPS = 14;
+  const TWEEN_MOUTH_STEPS = 8;
+  const TWEEN_SIT_STEPS = 14;
   const WILLO_ATLAS = {
     full: "/assets/willo/willo-atlas.png?v=1",
     carry: "/assets/willo/carry-loop-atlas.png?v=1",
@@ -150,6 +153,25 @@
       mouthX: WILLO_MOUTH_X,
       mouthY: WILLO_MOUTH_Y,
     };
+  }
+
+  const BLEND_ANCHOR = (() => {
+    const poses = [poseMetrics("carry"), poseMetrics("hugHold")];
+    const footX = Math.max(...poses.map((pose) => pose.footX));
+    const footY = Math.max(...poses.map((pose) => pose.footY));
+    const right = Math.max(...poses.map((pose) => pose.w - pose.footX));
+    const below = Math.max(...poses.map((pose) => pose.h - pose.footY));
+    return {
+      w: Math.ceil(footX + right),
+      h: Math.ceil(footY + below),
+      footX,
+      footY,
+    };
+  })();
+
+  function tweenEase(amount) {
+    const t = Math.max(0, Math.min(1, amount));
+    return t * t * (3 - 2 * t);
   }
 
   function loadImage(src) {
@@ -357,6 +379,9 @@
     let paintedKey = "";
     let modeSteps = 0;
     let emptySteps = 0;
+    let dropPhase = "";
+    let pendingMode = "carry";
+    let blend = null;
     const safety = window.setTimeout(
       finish,
       reduced ? 1600 : 4000 + targets.length * (900 + giftCount * 700),
@@ -371,7 +396,77 @@
       dogIndex = index;
     }
 
-    function paintSprite() {
+    function poseBitmap(which, index) {
+      const frames = doggoReel[which];
+      if (frames && frames[index]) return frames[index];
+      return null;
+    }
+
+    function startBlend(fromWhich, fromIndex, toWhich, toIndex, steps, kind) {
+      blend = {
+        fromWhich,
+        fromIndex,
+        toWhich,
+        toIndex,
+        step: 0,
+        steps: Math.max(1, steps),
+        t: 0,
+        prevT: 0,
+        kind,
+      };
+      paintedKey = "";
+    }
+
+    function drawAnchored(ctx, which, index, alpha, scaleY) {
+      if (alpha <= 0.001) return;
+      const bitmap = poseBitmap(which, index);
+      const pose = poseMetrics(which);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(BLEND_ANCHOR.footX, BLEND_ANCHOR.footY);
+      ctx.scale(1, scaleY);
+      ctx.translate(-pose.footX, -pose.footY);
+      if (bitmap) {
+        ctx.drawImage(bitmap, 0, 0, pose.w, pose.h);
+      }
+      ctx.restore();
+    }
+
+    function paintBlend(amount) {
+      const ease = tweenEase(amount);
+      if (sprite.width !== BLEND_ANCHOR.w || sprite.height !== BLEND_ANCHOR.h) {
+        sprite.width = BLEND_ANCHOR.w;
+        sprite.height = BLEND_ANCHOR.h;
+      }
+      const ctx = sprite.getContext("2d", { alpha: true });
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.clearRect(0, 0, BLEND_ANCHOR.w, BLEND_ANCHOR.h);
+      let fromScale = 1;
+      let toScale = 1;
+      let fromAlpha = 1 - ease;
+      let toAlpha = ease;
+      if (blend.kind === "rise") {
+        fromScale = 1 - 0.2 * ease;
+        toScale = 0.56 + 0.44 * ease;
+        fromAlpha = 1 - Math.min(1, ease * 1.35);
+        toAlpha = Math.max(0, (ease - 0.12) / 0.88);
+      } else if (blend.kind === "sit") {
+        fromScale = 1 - 0.4 * ease;
+        toScale = 0.76 + 0.24 * ease;
+        fromAlpha = 1 - Math.min(1, ease * 1.25);
+        toAlpha = Math.max(0, (ease - 0.08) / 0.92);
+      }
+      drawAnchored(ctx, blend.fromWhich, blend.fromIndex, fromAlpha, fromScale);
+      drawAnchored(ctx, blend.toWhich, blend.toIndex, toAlpha, toScale);
+      paintedKey = "";
+    }
+
+    function paintSprite(blendAmount) {
+      if (blend && blendAmount != null) {
+        paintBlend(blendAmount);
+        return;
+      }
       const key = `${dogWhich}:${dogIndex}`;
       if (key === paintedKey) return;
       const pose = poseMetrics(dogWhich);
@@ -384,7 +479,7 @@
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = "high";
       ctx.clearRect(0, 0, pose.w, pose.h);
-      const bitmap = doggoReel[dogWhich] && doggoReel[dogWhich][dogIndex];
+      const bitmap = poseBitmap(dogWhich, dogIndex);
       if (bitmap) {
         ctx.drawImage(bitmap, 0, 0, pose.w, pose.h);
         return;
@@ -411,7 +506,7 @@
     }
 
     function placeActor(x) {
-      const pose = poseMetrics(dogWhich);
+      const pose = blend ? BLEND_ANCHOR : poseMetrics(dogWhich);
       actor.style.transform = `translate3d(${x - pose.footX}px, ${footY - pose.footY}px, 0)`;
     }
 
@@ -535,6 +630,147 @@
       return ((step % 10) + 10) % 10;
     }
 
+    function finishBlend() {
+      const done = blend;
+      blend = null;
+      if (!done) return;
+      showDog(done.toWhich, done.toIndex);
+      paintedKey = "";
+    }
+
+    function advanceBlend() {
+      if (!blend) return false;
+      blend.prevT = blend.t;
+      blend.step += 1;
+      blend.t = Math.min(1, blend.step / blend.steps);
+      return blend.t >= 1;
+    }
+
+    function beginRise() {
+      mode = "drop";
+      released = false;
+      modeSteps = 0;
+      if (!doggoReel.hugHold.length) {
+        dropPhase = "plain";
+        return;
+      }
+      dropPhase = "rise";
+      startBlend(dogWhich, dogIndex, "hugHold", 0, TWEEN_RISE_STEPS, "rise");
+    }
+
+    function beginMouth(fromWhich, toWhich) {
+      dropPhase = fromWhich === "hugHold" ? "open" : "shut";
+      startBlend(fromWhich, 0, toWhich, 0, TWEEN_MOUTH_STEPS, "mouth");
+    }
+
+    function beginSit() {
+      const which = nextDrop >= targets.length ? "walk" : "carry";
+      pendingMode = which === "walk" ? "empty" : "carry";
+      dropPhase = "sit";
+      startBlend(dogWhich, dogIndex, which, which === "carry" ? walkFrame() : walkFrame(), TWEEN_SIT_STEPS, "sit");
+    }
+
+    function finishGift() {
+      const spot = targets[nextDrop];
+      spot.giftIndex = (spot.giftIndex || 0) + 1;
+      if (spot.giftIndex < giftCount) {
+        released = false;
+        if (doggoReel.hugHold.length && doggoReel.hugOpen.length) {
+          beginMouth("hugOpen", "hugHold");
+        } else {
+          dropPhase = "plain";
+          modeSteps = 0;
+          released = false;
+        }
+        return;
+      }
+      nextDrop += 1;
+      if (doggoReel.hugHold.length) {
+        beginSit();
+        return;
+      }
+      if (nextDrop >= targets.length) {
+        mode = "empty";
+        emptySteps = 0;
+      } else {
+        mode = "carry";
+      }
+    }
+
+    function stepDrop() {
+      if (dropPhase === "rise") {
+        if (advanceBlend()) {
+          finishBlend();
+          dropPhase = "hold";
+          modeSteps = 0;
+        }
+        return;
+      }
+      if (dropPhase === "hold") {
+        showDog("hugHold", 0);
+        modeSteps += 1;
+        if (modeSteps >= HUG_HOLD_STEPS) {
+          released = false;
+          if (doggoReel.hugOpen.length) beginMouth("hugHold", "hugOpen");
+          else {
+            dropPhase = "show";
+            modeSteps = 0;
+            spawnBall(targets[nextDrop]);
+            released = true;
+          }
+        }
+        return;
+      }
+      if (dropPhase === "open") {
+        const opened = advanceBlend();
+        if (!released && blend && blend.t >= 0.55) {
+          released = true;
+          spawnBall(targets[nextDrop]);
+        }
+        if (opened) {
+          if (!released) {
+            released = true;
+            spawnBall(targets[nextDrop]);
+          }
+          finishBlend();
+          dropPhase = "show";
+          modeSteps = 0;
+        }
+        return;
+      }
+      if (dropPhase === "show") {
+        showDog(doggoReel.hugOpen.length ? "hugOpen" : "hugHold", 0);
+        modeSteps += 1;
+        if (modeSteps >= HUG_OPEN_STEPS) finishGift();
+        return;
+      }
+      if (dropPhase === "shut") {
+        if (advanceBlend()) {
+          finishBlend();
+          dropPhase = "hold";
+          modeSteps = 0;
+          released = false;
+        }
+        return;
+      }
+      if (dropPhase === "sit") {
+        if (advanceBlend()) {
+          finishBlend();
+          mode = pendingMode;
+          dropPhase = "";
+          if (mode === "empty") emptySteps = 0;
+        }
+        return;
+      }
+      modeSteps += 1;
+      showDog("carry", 0);
+      if (!released && modeSteps >= HUG_HOLD_STEPS) {
+        released = true;
+        spawnBall(targets[nextDrop]);
+      }
+      if (modeSteps >= HUG_HOLD_STEPS + HUG_OPEN_STEPS) finishGift();
+    }
+
     function simulate() {
       prevFootX = footX;
       if (mode === "carry" || mode === "empty") {
@@ -544,40 +780,11 @@
       if (mode === "carry" && nextDrop < targets.length && footX >= releaseFootX(targets[nextDrop])) {
         footX = releaseFootX(targets[nextDrop]);
         prevFootX = footX;
-        mode = "drop";
-        modeSteps = 0;
-        released = false;
+        beginRise();
       }
 
       if (mode === "drop") {
-        modeSteps += 1;
-        const hugging = doggoReel.hugHold.length > 0;
-        if (!released && modeSteps >= HUG_HOLD_STEPS) {
-          released = true;
-          spawnBall(targets[nextDrop]);
-        }
-        if (hugging) {
-          showDog(released && doggoReel.hugOpen.length ? "hugOpen" : "hugHold", 0);
-        } else {
-          showDog("carry", 0);
-        }
-        if (modeSteps >= HUG_HOLD_STEPS + HUG_OPEN_STEPS) {
-          const spot = targets[nextDrop];
-          spot.giftIndex = (spot.giftIndex || 0) + 1;
-          if (spot.giftIndex < giftCount) {
-            mode = "drop";
-            modeSteps = 0;
-            released = false;
-          } else {
-            nextDrop += 1;
-            if (nextDrop >= targets.length) {
-              mode = "empty";
-              emptySteps = 0;
-            } else {
-              mode = "carry";
-            }
-          }
-        }
+        stepDrop();
       } else if (mode === "carry") {
         showDog("carry", walkFrame());
       } else {
@@ -594,7 +801,10 @@
 
     function render(alpha) {
       if (finished) return;
-      paintSprite();
+      const blendAmount = blend
+        ? blend.prevT + (blend.t - blend.prevT) * alpha
+        : null;
+      paintSprite(blendAmount);
       placeActor(prevFootX + (footX - prevFootX) * alpha);
       loose.forEach((ball) => {
         if (!ball.el) return;
