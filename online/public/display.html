@@ -4173,6 +4173,15 @@
       box-shadow: none;
     }
 
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-card-tone="solved"] .pattern-symbol,
+    .stage[data-phase="results"] .player-card[data-phone="true"][data-card-tone="solved"] .pattern-symbol,
+    .stage[data-phase="ended"] .player-card[data-phone="true"][data-card-tone="solved"] .pattern-symbol,
+    .stage[data-phase="guessing"] .player-card[data-phone="true"] .phone-result-mark.is-solved .pattern-symbol,
+    .stage[data-phase="results"] .player-card[data-phone="true"] .phone-result-mark.is-solved .pattern-symbol,
+    .stage[data-phase="ended"] .player-card[data-phone="true"] .phone-result-mark.is-solved .pattern-symbol {
+      display: none;
+    }
+
     .stage[data-phase="guessing"] .player-card[data-phone="true"] .pattern-cell[data-mark="!"] .pattern-symbol,
     .stage[data-phase="results"] .player-card[data-phone="true"] .pattern-cell[data-mark="!"] .pattern-symbol,
     .stage[data-phase="ended"] .player-card[data-phone="true"] .pattern-cell[data-mark="!"] .pattern-symbol,
@@ -9189,17 +9198,7 @@
       }
 
       const solvedNow = Boolean(player.solvedCurrentWord || player.isWinner || player.status === "solved");
-      const solvedPattern = body.querySelector(".pattern-row.reveal-letter-row");
-      if (phoneCard && solvedPattern && solvedNow && normalizedPattern === "!!!!!") {
-        if (!solvedPattern.querySelector(".phone-result-icon")) {
-          const icon = document.createElement("span");
-          icon.className = "phone-result-icon";
-          icon.innerHTML = patternMarkIcon("!");
-          solvedPattern.insertBefore(icon, solvedPattern.firstChild);
-        }
-      } else {
-        solvedPattern?.querySelector(":scope > .phone-result-icon")?.remove();
-      }
+      body.querySelector(".pattern-row.reveal-letter-row > .phone-result-icon")?.remove();
       const resultMarkKind = phase !== "idle" && !showRevealBoxes && card.dataset.phone === "true"
         ? (
           solvedNow
@@ -9224,13 +9223,9 @@
               const cell = document.createElement("span");
               cell.className = "pattern-cell";
               cell.dataset.mark = "!";
-              cell.innerHTML = `<span class="pattern-symbol">${patternMarkIcon("!")}</span>`;
               tiles.appendChild(cell);
             }
-            const icon = document.createElement("span");
-            icon.className = "phone-result-icon";
-            icon.innerHTML = patternMarkIcon("!");
-            resultMark.append(icon, tiles);
+            resultMark.append(tiles);
           } else {
             for (let index = 0; index < 5; index += 1) {
               const ghost = document.createElement("span");
