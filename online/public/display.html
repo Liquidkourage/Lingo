@@ -3338,6 +3338,7 @@
     }
 
     .phone-result-mark.is-solved .phone-result-icon {
+      order: -1;
       display: flex;
       width: min(34%, 2em);
       height: auto;
@@ -3717,13 +3718,14 @@
     .stage[data-phase="guessing"] .player-card[data-phone="true"] .pattern-row .phone-result-icon,
     .stage[data-phase="results"] .player-card[data-phone="true"] .pattern-row .phone-result-icon,
     .stage[data-phase="ended"] .player-card[data-phone="true"] .pattern-row .phone-result-icon {
+      order: -1;
       flex: 0 0 100%;
       display: flex;
       justify-content: center;
       width: 100%;
       height: auto;
       aspect-ratio: auto;
-      margin-top: 2px;
+      margin-bottom: 2px;
       color: #3dde78;
     }
 
@@ -7784,7 +7786,7 @@
           const icon = document.createElement("span");
           icon.className = "phone-result-icon";
           icon.innerHTML = patternMarkIcon("!");
-          solvedPattern.appendChild(icon);
+          solvedPattern.insertBefore(icon, solvedPattern.firstChild);
         }
       } else {
         solvedPattern?.querySelector(":scope > .phone-result-icon")?.remove();
@@ -7819,7 +7821,7 @@
             const icon = document.createElement("span");
             icon.className = "phone-result-icon";
             icon.innerHTML = patternMarkIcon("!");
-            resultMark.append(tiles, icon);
+            resultMark.append(icon, tiles);
           } else {
             for (let index = 0; index < 5; index += 1) {
               const ghost = document.createElement("span");
