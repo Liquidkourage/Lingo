@@ -56,7 +56,7 @@
       --live-chrome-stack-gap: var(--live-v-gap);
       /* Keep Round/Balls glow clear of the player tray (bevel casts ~12–22px). */
       --live-chrome-board-gap: max(0.85em, 1.6cqh);
-      --live-board-bottom-inset: 2px;
+      --live-board-bottom-inset: 40px;
       --live-card-width: min(100%, 9.2em);
       --live-card-min-height: 2.85em;
       /* Live materials: plastic + polish chrome (layout unchanged) */
@@ -1315,6 +1315,9 @@
       right: auto !important;
       bottom: auto !important;
       left: auto !important;
+      width: 100% !important;
+      height: 100% !important;
+      transform: none !important;
       margin-left: 0 !important;
       margin-right: 0 !important;
     }
@@ -4301,7 +4304,7 @@
       height: 100%;
       min-height: 0;
       overflow: hidden;
-      padding: 15.5% 3.5% 1.25%;
+      padding: 15.5% 3.5% 40px;
       gap: 0;
     }
 
@@ -4315,7 +4318,7 @@
     }
 
     .stage[data-phase="idle"][data-lobby-has-players="true"] .stage-ui {
-      padding: 13.2% 3.5% 1.1%;
+      padding: 13.2% 3.5% 40px;
     }
 
     .stage[data-phase="idle"][data-lobby-has-players="true"] .idle-deck {
@@ -4752,8 +4755,7 @@
       gap: 12px;
     }
 
-    .display-chooser-actions button,
-    .display-change-code {
+    .display-chooser-actions button {
       min-height: 52px;
       min-width: 44px;
       padding: 0 18px;
@@ -4782,9 +4784,17 @@
 
     .display-change-code {
       pointer-events: auto;
-      font-size: 14px;
+      min-height: 0;
+      padding: 0.12em 0.5em;
+      border-radius: 0.25em;
+      border: 1px solid rgba(255, 220, 120, 0.45);
+      background: rgba(8, 24, 58, 0.95);
+      color: #fff6d8;
+      font-size: 0.34em;
+      font-weight: 800;
       letter-spacing: 0.08em;
       text-transform: uppercase;
+      cursor: pointer;
     }
 
     .kiosk-hint {
