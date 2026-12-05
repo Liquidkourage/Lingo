@@ -2629,6 +2629,7 @@ async function buildPublicStatePayload(state, displayName, playerToken, client =
   return {
     ...publicState,
     shotCallBanner: shots.banner,
+    shotCallShow: shots.show || null,
     shotCalls: shots.calls,
     publicLetterMask: publicLetterMask || publicState.publicFirstLetter || "",
     publicFirstLetter: publicLetterMask || publicState.publicFirstLetter || "",

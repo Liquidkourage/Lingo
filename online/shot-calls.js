@@ -35,6 +35,32 @@ function canCoverDoubt(callerBalls, existingDoubts, doubterBalls, doubterOpenDou
     && Number(doubterBalls) >= Number(doubterOpenDoubts) + 1;
 }
 
+function buildShow(kind, rows) {
+  const list = Array.isArray(rows) ? rows.filter((row) => row && (row.callerName || row.name)) : [];
+  if (!list.length) return null;
+  const nameOf = (row) => String(row.callerName || row.name || "").trim();
+  if (kind === "open") {
+    return {
+      tone: "call",
+      kicker: "Shot call",
+      name: nameOf(list[0]),
+      verdict: "",
+      chorus: list.slice(1).map(nameOf).filter(Boolean),
+      balls: list.reduce((total, row) => total + (Number(row.doubts) || 0), 0),
+    };
+  }
+  const hits = list.filter((row) => row.correct);
+  const hero = hits[0] || list[0];
+  return {
+    tone: hero.correct ? "hit" : "miss",
+    kicker: "Shot call",
+    name: nameOf(hero),
+    verdict: hero.correct ? "Had it" : "Missed",
+    chorus: list.filter((row) => row !== hero).map(nameOf).filter(Boolean),
+    balls: Number(hero.paidCount) || 0,
+  };
+}
+
 function personalNote(mine, doubted) {
   const parts = [];
   if (mine) {
@@ -418,6 +444,7 @@ async function present(client, state, playerId) {
     mine: null,
     note: "",
     canCall: false,
+    show: null,
   };
   if (!state.session_id || !round) return empty;
 
@@ -465,6 +492,10 @@ async function present(client, state, playerId) {
       } : null,
       note: "",
       canCall: !solved && !mineRow,
+      show: buildShow("open", open.rows.map((row) => ({
+        callerName: row.caller_name,
+        doubts: Number(row.doubts) || 0,
+      }))),
     };
   }
 
@@ -513,12 +544,24 @@ async function present(client, state, playerId) {
       })),
     );
   }
-  return { banner, calls: [], mine: null, note, canCall: false };
+  return {
+    banner,
+    calls: [],
+    mine: null,
+    note,
+    canCall: false,
+    show: buildShow("result", settled.rows.map((row) => ({
+      callerName: row.caller_name,
+      correct: Boolean(row.correct),
+      paidCount: Number(row.paid) || 0,
+    }))),
+  };
 }
 
 module.exports = {
   openBanner,
   resultBanner,
+  buildShow,
   canCoverDoubt,
   personalNote,
   place,

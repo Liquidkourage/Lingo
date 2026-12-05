@@ -6094,10 +6094,7 @@
 
     .stage[data-phase="guessing"] .host-broadcast-banner,
     .stage[data-phase="results"] .host-broadcast-banner,
-    .stage[data-phase="ended"] .host-broadcast-banner,
-    .stage[data-phase="guessing"] .shot-call-banner,
-    .stage[data-phase="results"] .shot-call-banner,
-    .stage[data-phase="ended"] .shot-call-banner {
+    .stage[data-phase="ended"] .host-broadcast-banner {
       position: absolute;
       top: calc(var(--live-logo-reserve) - 0.15em);
       left: 50%;
@@ -6107,8 +6104,139 @@
       margin: 0;
     }
 
-    .stage:has(.host-broadcast-banner:not([hidden])) .shot-call-banner {
-      top: calc(var(--live-logo-reserve) + 1.55em);
+    .shot-show {
+      position: absolute;
+      inset: 0;
+      z-index: 74;
+      display: grid;
+      align-items: start;
+      justify-content: center;
+      padding: 128px 80px 80px;
+      background:
+        radial-gradient(ellipse at 50% 42%, rgba(8, 28, 48, 0.2) 0%, rgba(0, 0, 0, 0.78) 62%, rgba(0, 0, 0, 0.88) 100%);
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .shot-show[hidden] {
+      display: none !important;
+    }
+
+    .stage[data-shot-call="live"] .logo-wrap,
+    .stage[data-shot-call="live"] .word-tiles,
+    .stage[data-shot-call="live"] .known-letter-bank,
+    .stage[data-shot-call="live"] .absent-letter-bank,
+    .stage[data-shot-call="live"] .subtitle,
+    .stage[data-shot-call="live"] .status-badge,
+    .stage[data-shot-call="live"] .word-clue {
+      visibility: hidden;
+    }
+
+    .shot-show-card {
+      width: 1240px;
+      padding: 42px 64px 48px;
+      text-align: center;
+      border-radius: 40px;
+      border: 4px solid #3ec8e8;
+      background:
+        radial-gradient(circle at 50% 0%, #143848, #050810 55%);
+      box-shadow:
+        0 0 80px rgba(62, 200, 232, 0.45),
+        inset 0 0 48px rgba(62, 200, 232, 0.16);
+    }
+
+    .shot-show[data-tone="hit"] .shot-show-card {
+      border-color: #e6b800;
+      background:
+        radial-gradient(circle at 50% 0%, #3a3010, #050810 55%);
+      box-shadow:
+        0 0 90px rgba(230, 184, 0, 0.5),
+        inset 0 0 48px rgba(230, 184, 0, 0.16);
+    }
+
+    .shot-show[data-tone="miss"] .shot-show-card {
+      border-color: #e85a6f;
+      background:
+        radial-gradient(circle at 50% 0%, #3a1520, #050810 55%);
+      box-shadow:
+        0 0 90px rgba(232, 90, 111, 0.45),
+        inset 0 0 48px rgba(232, 90, 111, 0.14);
+    }
+
+    .shot-show-kicker {
+      margin: 0;
+      font-size: 34px;
+      font-weight: 800;
+      letter-spacing: 0.46em;
+      text-transform: uppercase;
+      color: #9eecff;
+    }
+
+    .shot-show[data-tone="hit"] .shot-show-kicker { color: #ffe08a; }
+    .shot-show[data-tone="miss"] .shot-show-kicker { color: #ffb3c0; }
+
+    .shot-show-verdict {
+      margin: 10px 0 0;
+      font-size: 104px;
+      font-weight: 900;
+      line-height: 0.9;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #fff;
+    }
+
+    .shot-show[data-tone="hit"] .shot-show-verdict { color: #ffe14a; }
+    .shot-show[data-tone="miss"] .shot-show-verdict { color: #ff8fa0; }
+
+    .shot-show-name {
+      margin: 8px 0 0;
+      font-weight: 900;
+      line-height: 0.88;
+      letter-spacing: -0.03em;
+      text-transform: uppercase;
+      color: #fff;
+      text-shadow: 0 0 28px rgba(62, 200, 232, 0.85);
+      white-space: nowrap;
+    }
+
+    .shot-show[data-tone="hit"] .shot-show-name {
+      text-shadow: 0 0 28px rgba(230, 184, 0, 0.75);
+    }
+
+    .shot-show[data-tone="miss"] .shot-show-name {
+      text-shadow: 0 0 28px rgba(232, 90, 111, 0.7);
+    }
+
+    .shot-show-balls {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      min-height: 0;
+      margin-top: 22px;
+    }
+
+    .shot-show-ball {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #fff6c2, #e6b800 46%, #8a6400 78%);
+      box-shadow: 0 0 18px rgba(230, 184, 0, 0.85), inset 0 -8px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    .shot-show-ball.is-dare {
+      background: transparent;
+      border: 4px solid rgba(62, 200, 232, 0.9);
+      box-shadow: 0 0 18px rgba(62, 200, 232, 0.7);
+    }
+
+    .shot-show-chorus {
+      margin: 18px 0 0;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(232, 238, 248, 0.82);
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -6262,7 +6390,15 @@
         </div>
 
         <p class="host-broadcast-banner" id="displayBroadcast" hidden></p>
-        <p class="shot-call-banner" id="shotCallBanner" hidden></p>
+        <div class="shot-show" id="shotShow" hidden>
+          <div class="shot-show-card" id="shotShowCard">
+            <p class="shot-show-kicker" id="shotShowKicker">Shot call</p>
+            <p class="shot-show-verdict" id="shotShowVerdict" hidden></p>
+            <p class="shot-show-name" id="shotShowName"></p>
+            <div class="shot-show-balls" id="shotShowBalls"></div>
+            <p class="shot-show-chorus" id="shotShowChorus"></p>
+          </div>
+        </div>
         <div class="universal-hud" id="universalHud" hidden></div>
 
         <div class="bingo-display" id="bingoDisplay" hidden aria-live="polite">
@@ -6426,7 +6562,12 @@
       leaderboardOverlay: document.getElementById("leaderboardOverlay"),
       leaderboardList: document.getElementById("leaderboardList"),
       displayBroadcast: document.getElementById("displayBroadcast"),
-      shotCallBanner: document.getElementById("shotCallBanner"),
+      shotShow: document.getElementById("shotShow"),
+      shotShowKicker: document.getElementById("shotShowKicker"),
+      shotShowVerdict: document.getElementById("shotShowVerdict"),
+      shotShowName: document.getElementById("shotShowName"),
+      shotShowBalls: document.getElementById("shotShowBalls"),
+      shotShowChorus: document.getElementById("shotShowChorus"),
       universalHud: document.getElementById("universalHud"),
       bingoDisplay: document.getElementById("bingoDisplay"),
       bingoLastCall: document.getElementById("bingoLastCall"),
@@ -6943,15 +7084,59 @@
     }
 
     function renderShotCallBanner(state) {
-      const text = String(state.shotCallBanner || "").trim();
-      if (!els.shotCallBanner) return;
-      if (!text) {
-        els.shotCallBanner.hidden = true;
-        els.shotCallBanner.textContent = "";
+      const preview = new URLSearchParams(location.search).get("shot");
+      if (preview === "call" || preview === "hit" || preview === "miss" || preview === "long") {
+        const fixture = preview === "hit"
+          ? { tone: "hit", kicker: "Shot call", name: "Jordan", verdict: "Had it", chorus: ["Sam"], balls: 2 }
+          : preview === "miss"
+            ? { tone: "miss", kicker: "Shot call", name: "Sam", verdict: "Missed", chorus: [], balls: 1 }
+            : preview === "long"
+              ? { tone: "call", kicker: "Shot call", name: "The Emperor's New Clone", verdict: "", chorus: [], balls: 1 }
+              : { tone: "call", kicker: "Shot call", name: "Jordan", verdict: "", chorus: ["Sam", "Alex"], balls: 3 };
+        state = Object.assign({}, state, { shotCallShow: fixture });
+      }
+      const show = state && state.shotCallShow;
+      const stage = els.stage;
+      if (!els.shotShow) return;
+      if (!show || !show.name) {
+        els.shotShow.hidden = true;
+        if (stage) delete stage.dataset.shotCall;
         return;
       }
-      els.shotCallBanner.hidden = false;
-      els.shotCallBanner.textContent = text;
+      const tone = show.tone || "call";
+      els.shotShow.hidden = false;
+      els.shotShow.dataset.tone = tone;
+      if (stage) stage.dataset.shotCall = "live";
+      if (els.shotShowKicker) els.shotShowKicker.textContent = show.kicker || "Shot call";
+      if (els.shotShowVerdict) {
+        const verdict = String(show.verdict || "");
+        els.shotShowVerdict.hidden = !verdict;
+        els.shotShowVerdict.textContent = verdict;
+      }
+      if (els.shotShowName) {
+        const name = String(show.name || "");
+        els.shotShowName.textContent = name;
+        const size = Math.max(36, Math.min(128, Math.floor(1120 / Math.max(1, name.length * 0.72))));
+        els.shotShowName.style.fontSize = size + "px";
+      }
+      if (els.shotShowBalls) {
+        els.shotShowBalls.replaceChildren();
+        const count = Math.max(0, Math.min(12, Number(show.balls) || 0));
+        if (tone === "call") {
+          const dare = document.createElement("span");
+          dare.className = "shot-show-ball is-dare";
+          els.shotShowBalls.appendChild(dare);
+        }
+        for (let i = 0; i < count; i += 1) {
+          const ball = document.createElement("span");
+          ball.className = "shot-show-ball";
+          els.shotShowBalls.appendChild(ball);
+        }
+      }
+      if (els.shotShowChorus) {
+        const chorus = Array.isArray(show.chorus) ? show.chorus.filter(Boolean) : [];
+        els.shotShowChorus.textContent = chorus.length ? chorus.join("  ·  ") : "";
+      }
     }
 
     function renderUniversalHud(state) {

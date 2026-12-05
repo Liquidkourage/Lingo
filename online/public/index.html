@@ -998,36 +998,105 @@
 
     #callShotButton {
       grid-column: 1 / -1;
-      min-height: 44px;
+      min-height: 52px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      font-weight: 800;
+      border-color: rgba(230, 184, 0, 0.85);
+      box-shadow: 0 0 16px rgba(230, 184, 0, 0.22);
     }
 
     .shot-call-alert {
       margin: 0 0 0.55rem;
-      padding: 0.35rem 0.55rem;
-      border: 1px solid rgba(62, 200, 232, 0.45);
-      border-radius: 0.25rem;
-      background: rgba(62, 200, 232, 0.08);
     }
 
-    .shot-call-row {
+    .shot-poster {
+      margin: 0 0 0.45rem;
+      padding: 0.7rem 0.75rem 0.75rem;
+      border-radius: 0.7rem;
+      border: 2px solid rgba(62, 200, 232, 0.85);
+      background:
+        radial-gradient(circle at 50% 0%, rgba(62, 200, 232, 0.28), rgba(6, 12, 22, 0.94) 62%);
+      box-shadow: 0 0 22px rgba(62, 200, 232, 0.28);
+      text-align: center;
+    }
+
+    .shot-poster[data-tone="hit"] {
+      border-color: #e6b800;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(230, 184, 0, 0.32), rgba(6, 12, 22, 0.94) 62%);
+      box-shadow: 0 0 22px rgba(230, 184, 0, 0.32);
+    }
+
+    .shot-poster[data-tone="miss"] {
+      border-color: #e85a6f;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(232, 90, 111, 0.3), rgba(6, 12, 22, 0.94) 62%);
+      box-shadow: 0 0 22px rgba(232, 90, 111, 0.28);
+    }
+
+    .shot-poster-kicker {
+      margin: 0;
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: #9eecff;
+    }
+
+    .shot-poster[data-tone="hit"] .shot-poster-kicker { color: #ffe08a; }
+    .shot-poster[data-tone="miss"] .shot-poster-kicker { color: #ffb3c0; }
+
+    .shot-poster-name,
+    .shot-poster-verdict {
+      margin: 0.15rem 0 0;
+      font-size: clamp(1.6rem, 8vw, 2.4rem);
+      font-weight: 900;
+      line-height: 0.95;
+      letter-spacing: -0.03em;
+      text-transform: uppercase;
+      overflow-wrap: anywhere;
+    }
+
+    .shot-poster-verdict { letter-spacing: 0.08em; }
+    .shot-poster[data-tone="hit"] .shot-poster-verdict { color: #ffe14a; }
+    .shot-poster[data-tone="miss"] .shot-poster-verdict { color: #ff8fa0; }
+
+    .shot-poster-word {
+      margin: 0.2rem 0 0;
+      font-size: clamp(2rem, 12vw, 3rem);
+      font-weight: 900;
+      letter-spacing: 0.18em;
+      line-height: 1;
+    }
+
+    .shot-poster-balls {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      min-height: 44px;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-top: 0.45rem;
     }
 
-    .shot-call-row span {
-      min-width: 0;
-      font-size: 0.82rem;
-      font-weight: 700;
-      line-height: 1.3;
+    .shot-poster-ball {
+      width: 1.35rem;
+      height: 1.35rem;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #fff6c2, #e6b800 46%, #8a6400 78%);
+      box-shadow: 0 0 8px rgba(230, 184, 0, 0.8);
     }
 
-    .shot-call-row button,
+    .shot-poster-doubt {
+      width: 100%;
+      min-height: 52px;
+      margin-top: 0.55rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      font-weight: 800;
+    }
+
     .shot-call-hide {
       min-height: 44px;
-      flex: 0 0 auto;
     }
 
     .shot-call-hide {
@@ -2362,7 +2431,7 @@
             <button id="clearButton" class="secondary" type="button">Clear</button>
             <button id="callShotButton" class="secondary" type="button" hidden>Call shot</button>
           </div>
-          <p class="shot-call-mine" id="shotCallMine" hidden></p>
+          <div class="shot-call-mine" id="shotCallMine" hidden></div>
           <p id="illegalGuessNote" class="illegal-guess-note" hidden aria-live="assertive">Not a word. You can't submit that.</p>
         </div>
 
@@ -2624,6 +2693,17 @@
       if (payload.publicState) renderPublicState(payload.publicState);
     }
 
+    function shotBallRow(count) {
+      const row = document.createElement('div');
+      row.className = 'shot-poster-balls';
+      for (let i = 0; i < count; i += 1) {
+        const ball = document.createElement('span');
+        ball.className = 'shot-poster-ball';
+        row.appendChild(ball);
+      }
+      return row;
+    }
+
     function renderShotCalls(state) {
       const alert = document.getElementById('shotCallAlert');
       const list = document.getElementById('shotCallList');
@@ -2639,18 +2719,36 @@
       const noteText = String(viewer.shotCallNote || '').trim();
       const myCall = viewer.shotCall;
       list.replaceChildren();
+      if (noteText) {
+        const poster = document.createElement('div');
+        const tone = /had it|collected/i.test(noteText) ? 'hit' : 'miss';
+        poster.className = 'shot-poster';
+        poster.dataset.tone = tone;
+        const kicker = document.createElement('p');
+        kicker.className = 'shot-poster-kicker';
+        kicker.textContent = 'Shot call';
+        const verdict = document.createElement('p');
+        verdict.className = 'shot-poster-verdict';
+        verdict.textContent = tone === 'hit' ? 'Had it' : 'Missed';
+        poster.appendChild(kicker);
+        poster.appendChild(verdict);
+        const paid = Math.max(0, Math.min(12, Number((noteText.match(/(\d+)/) || [])[1]) || 0));
+        if (paid) poster.appendChild(shotBallRow(paid));
+        list.appendChild(poster);
+      }
       calls.forEach((call) => {
-        const row = document.createElement('div');
-        row.className = 'shot-call-row';
-        const label = document.createElement('span');
-        const doubts = Number(call.doubts) || 0;
-        label.textContent = doubts
-          ? `${call.callerName} called a shot · ${doubts} doubt${doubts === 1 ? '' : 's'}`
-          : `${call.callerName} called a shot`;
-        row.appendChild(label);
+        const poster = document.createElement('div');
+        poster.className = 'shot-poster';
+        poster.dataset.tone = 'call';
+        const kicker = document.createElement('p');
+        kicker.className = 'shot-poster-kicker';
+        kicker.textContent = 'Shot call';
+        const name = document.createElement('p');
+        name.className = 'shot-poster-name';
+        name.textContent = call.callerName || '';
         const button = document.createElement('button');
         button.type = 'button';
-        button.className = 'secondary';
+        button.className = 'secondary shot-poster-doubt';
         button.textContent = call.doubted ? 'Doubted' : 'Doubt';
         button.disabled = Boolean(call.doubted) || IS_DEMO;
         button.addEventListener('click', () => {
@@ -2658,26 +2756,36 @@
             setMessage(error.message || 'Could not doubt that shot.', 'error');
           });
         });
-        row.appendChild(button);
-        list.appendChild(row);
+        poster.appendChild(kicker);
+        poster.appendChild(name);
+        const stakes = Math.max(0, Math.min(12, Number(call.doubts) || 0));
+        if (stakes) poster.appendChild(shotBallRow(stakes));
+        poster.appendChild(button);
+        list.appendChild(poster);
       });
-      if (note) {
-        note.hidden = !noteText;
-        note.textContent = noteText;
-      }
+      if (note) note.hidden = true;
       alert.hidden = !noteText && calls.length === 0;
       const hideShotCalls = document.getElementById('shotCallHide');
       if (hideShotCalls) hideShotCalls.hidden = calls.length === 0;
       if (mine) {
-        if (myCall) {
+        mine.replaceChildren();
+        if (myCall && myCall.word) {
           mine.hidden = false;
-          const doubts = Number(myCall.doubts) || 0;
-          mine.textContent = doubts
-            ? `Your shot is in · ${doubts} doubt${doubts === 1 ? '' : 's'}`
-            : 'Your shot is in. No doubts yet.';
+          mine.className = 'shot-call-mine shot-poster';
+          mine.dataset.tone = 'call';
+          const kicker = document.createElement('p');
+          kicker.className = 'shot-poster-kicker';
+          kicker.textContent = 'Your shot';
+          const word = document.createElement('p');
+          word.className = 'shot-poster-word';
+          word.textContent = String(myCall.word || '').toUpperCase();
+          mine.appendChild(kicker);
+          mine.appendChild(word);
+          const stakes = Math.max(0, Math.min(12, Number(myCall.doubts) || 0));
+          if (stakes) mine.appendChild(shotBallRow(stakes));
         } else {
           mine.hidden = true;
-          mine.textContent = '';
+          mine.className = 'shot-call-mine';
         }
       }
       const showCall = phase === 'guessing' && !hidden && !IS_DEMO && isViewerJoined(state);
