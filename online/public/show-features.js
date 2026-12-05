@@ -93,9 +93,9 @@
     });
   }
 
-  const COMMUNISM_DOG_WIDTH = 640;
-  const COMMUNISM_DOG_TOP = 250;
-  const COMMUNISM_DOG_HEIGHT = Math.round(COMMUNISM_DOG_WIDTH * (646 / 858));
+  const COMMUNISM_DOG_WIDTH = 700;
+  const COMMUNISM_DOG_TOP = 280;
+  const COMMUNISM_DOG_HEIGHT = Math.round(COMMUNISM_DOG_WIDTH * (545 / 897));
   const COMMUNISM_WALK_MS = 3400;
 
   function triggerBallsplosion(container, count) {
@@ -135,8 +135,8 @@
           : -COMMUNISM_DOG_WIDTH + progress * (1920 + COMMUNISM_DOG_WIDTH);
         const ball = document.createElement("span");
         ball.className = "ballsplosion-ball";
-        ball.style.left = `${Math.round(dogLeft + COMMUNISM_DOG_WIDTH * 0.84)}px`;
-        ball.style.top = `${Math.round(COMMUNISM_DOG_TOP + COMMUNISM_DOG_HEIGHT * 0.4)}px`;
+        ball.style.left = `${Math.round(dogLeft + COMMUNISM_DOG_WIDTH * 0.9)}px`;
+        ball.style.top = `${Math.round(COMMUNISM_DOG_TOP + COMMUNISM_DOG_HEIGHT * 0.3)}px`;
         const toss = i % 3;
         const dx = toss === 0 ? 30 : toss === 1 ? 160 : -50;
         ball.style.setProperty("--dx", `${dx}px`);

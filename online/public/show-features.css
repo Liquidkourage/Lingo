@@ -126,10 +126,10 @@
 .ballsplosion-dog-walk {
   position: absolute;
   left: 0;
-  top: var(--dog-top, 250px);
-  width: var(--dog-width, 640px);
+  top: var(--dog-top, 280px);
+  width: var(--dog-width, 700px);
   z-index: 2;
-  transform: translate3d(calc(var(--dog-width, 640px) * -1), 0, 0);
+  transform: translate3d(calc(var(--dog-width, 700px) * -1), 0, 0);
   filter: drop-shadow(0 18px 14px rgba(0, 0, 0, 0.45));
 }
 
@@ -139,7 +139,7 @@
 
 .ballsplosion-overlay.is-reduced .ballsplosion-dog-walk {
   animation: none;
-  transform: translate3d(calc((1920px - var(--dog-width, 640px)) / 2), 0, 0);
+  transform: translate3d(calc((1920px - var(--dog-width, 700px)) / 2), 0, 0);
 }
 
 .ballsplosion-dog {
@@ -153,7 +153,7 @@
 }
 
 @keyframes communism-dog-cross {
-  from { transform: translate3d(calc(var(--dog-width, 640px) * -1), 0, 0); }
+  from { transform: translate3d(calc(var(--dog-width, 700px) * -1), 0, 0); }
   to { transform: translate3d(1920px, 0, 0); }
 }
 
@@ -198,7 +198,7 @@
   }
 
   .ballsplosion-overlay.is-active .ballsplosion-dog-walk {
-    transform: translate3d(calc((1920px - var(--dog-width, 640px)) / 2), 0, 0);
+    transform: translate3d(calc((1920px - var(--dog-width, 700px)) / 2), 0, 0);
   }
 
   .ballsplosion-ball {
