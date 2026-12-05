@@ -3179,6 +3179,38 @@ app.get("/health", async (_req, res) => {
   }
 });
 
+app.post("/api/public/display-room", async (req, res) => {
+  try {
+    const requested = normalizeEventCode(req.body?.eventCode || "");
+    if (requested && requested !== DEFAULT_EVENT_CODE) {
+      const existing = await pool.query(
+        "select event_code from app_state where event_code = $1",
+        [requested],
+      );
+      if (existing.rows[0]) {
+        const code = existing.rows[0].event_code;
+        res.json({
+          ok: true,
+          created: false,
+          eventCode: code,
+          joinCode: displayJoinCode(code),
+        });
+        return;
+      }
+    }
+    const code = await pickRandomEventCode(pool);
+    const row = await createEventRow(code);
+    res.json({
+      ok: true,
+      created: true,
+      eventCode: row.event_code,
+      joinCode: displayJoinCode(row.event_code),
+    });
+  } catch (error) {
+    res.status(400).json({ ok: false, error: error.message });
+  }
+});
+
 app.get("/api/public-state", async (req, res) => {
   try {
     const state = await maybeAdvanceTimedPhase();
@@ -5051,7 +5083,7 @@ app.use((req, res, next) => {
   }
   const joinMatch = req.path.match(/^\/join\/([a-z]{5})$/i);
   if (joinMatch) {
-    res.redirect(302, `/play?join=${encodeURIComponent(joinMatch[1].toLowerCase())}`);
+    res.redirect(302, "/play");
     return;
   }
   const fileName = req.path === "/"

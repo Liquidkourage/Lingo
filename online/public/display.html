@@ -6014,6 +6014,9 @@
           : null,
         revealedWord: phase === "ended" ? "TYPEO" : "",
         answerRevealed: phase === "ended",
+        eventCode: "crane",
+        joinCode: "CRANE",
+        playSiteBaseUrl: "https://lingo.liquidkourage.com/play",
         players: phase === "idle"
           ? buildDemoPlayers(count)
           : buildDemoLivePlayers(count, phase),
@@ -6602,11 +6605,9 @@
     }
 
     function playSiteUrl(state = currentState) {
-      const configured = String(state?.joinPlayUrl || state?.playSiteUrl || "").trim();
-      if (configured) return configured.replace(/\/$/, "");
-      const code = String(state?.eventCode || TypeoEvent.current()).trim().toLowerCase();
-      if (code && code !== TypeoEvent.DEFAULT_EVENT_CODE) {
-        return `https://lingo.liquidkourage.com/play?join=${encodeURIComponent(code)}`;
+      const configured = String(state?.playSiteBaseUrl || state?.playSiteUrl || state?.joinPlayUrl || "").trim();
+      if (configured) {
+        return configured.replace(/\/$/, "").replace(/\?.*$/, "");
       }
       return "https://lingo.liquidkourage.com/play";
     }
@@ -6626,7 +6627,38 @@
       if (!code || code === TypeoEvent.DEFAULT_EVENT_CODE) {
         return;
       }
+      try {
+        localStorage.setItem("lingo_display_event_code", code);
+      } catch (_error) {
+        // The code still shows on screen for this visit.
+      }
       TypeoEvent.applyJoinCode(code);
+    }
+
+    async function claimDisplayRoom() {
+      let resume = "";
+      try {
+        resume = localStorage.getItem("lingo_display_event_code") || "";
+      } catch (_error) {
+        resume = "";
+      }
+      const response = await fetch("/api/public/display-room", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(resume ? { eventCode: resume } : {}),
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok) {
+        throw new Error(payload.error || "Could not open a room.");
+      }
+      const code = String(payload.eventCode || "").trim().toLowerCase();
+      try {
+        localStorage.setItem("lingo_display_event_code", code);
+      } catch (_error) {
+        // Showing the code is enough for this visit.
+      }
+      TypeoEvent.applyJoinCode(code);
+      return payload;
     }
 
     function lobbyHeaderParts(pageInfo) {
@@ -7603,14 +7635,9 @@
         }
       }
       if (els.idleCtaText) {
-        els.idleCtaText.textContent = joinCode
-          ? "On your phone: open the site, enter the join code, pick a name"
-          : "Sign up — game starts soon";
+        els.idleCtaText.textContent = "Sign up — game starts soon";
       }
-      const code = String(state.eventCode || TypeoEvent.current()).trim().toLowerCase();
-      const qrUrl = code && code !== TypeoEvent.DEFAULT_EVENT_CODE
-        ? `/api/play-qr?join=${encodeURIComponent(code)}`
-        : TypeoEvent.withJoinQuery("/api/play-qr");
+      const qrUrl = "/api/play-qr";
       els.playQr.src = qrUrl;
       els.playQr.alt = joinCode
         ? `QR code to join ${joinCode}`
@@ -7633,7 +7660,6 @@
       if (!live) return;
 
       const joinCode = String(state.joinCode || TypeoEvent.formatJoinCodeDisplay(state.eventCode) || "").trim();
-      const code = String(state.eventCode || TypeoEvent.current()).trim().toLowerCase();
       if (els.liveJoinCode) {
         els.liveJoinCode.textContent = joinCode || "—————";
       }
@@ -7641,9 +7667,7 @@
         els.liveJoinUrl.textContent = playSiteBaseDisplay(state);
       }
       if (els.liveJoinQr) {
-        const qrUrl = code && code !== TypeoEvent.DEFAULT_EVENT_CODE
-          ? `/api/play-qr?join=${encodeURIComponent(code)}`
-          : "/api/play-qr";
+        const qrUrl = "/api/play-qr";
         if (els.liveJoinQr.getAttribute("src") !== qrUrl) {
           els.liveJoinQr.src = qrUrl;
         }
@@ -8622,6 +8646,7 @@
       setStandby(true, "Connecting to the game server…");
 
       try {
+        await claimDisplayRoom();
         await fetchPublicState();
       } catch (error) {
         setStandby(true, error.message || "Connecting to the game server…");

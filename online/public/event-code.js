@@ -54,13 +54,27 @@
     return Boolean(resolveJoinCodeFromUrl());
   }
 
-  function currentEventCode() {
-    const fromUrl = resolveJoinCodeFromUrl();
-    if (fromUrl) {
-      return rememberJoinCode(fromUrl);
+  function stripJoinFromUrl() {
+    try {
+      const url = new URL(global.location.href);
+      let changed = false;
+      ["join", "code", "event", "eventCode"].forEach((key) => {
+        if (url.searchParams.has(key)) {
+          url.searchParams.delete(key);
+          changed = true;
+        }
+      });
+      if (changed) {
+        global.history.replaceState({}, "", url);
+      }
+    } catch (_error) {
+      // Ignore browsers that block history updates.
     }
+  }
+
+  function currentEventCode() {
     const stored = storedJoinCode();
-    if (stored && stored !== DEFAULT_EVENT_CODE) {
+    if (stored && stored !== DEFAULT_EVENT_CODE && isJoinCodeFormat(stored)) {
       return stored;
     }
     return DEFAULT_EVENT_CODE;
@@ -87,26 +101,13 @@
     return { ...(body || {}), join: normalized, eventCode: normalized };
   }
 
-  function applyJoinCode(code, options = {}) {
+  function applyJoinCode(code) {
     const normalized = normalizeJoinCode(code);
     if (!isJoinCodeFormat(normalized)) {
       throw new Error("Join code must be exactly 5 letters.");
     }
     rememberJoinCode(normalized);
-    if (options.updateUrl === false) {
-      return normalized;
-    }
-    const url = new URL(global.location.href);
-    if (normalized === DEFAULT_EVENT_CODE) {
-      url.searchParams.delete("join");
-      url.searchParams.delete("event");
-      url.searchParams.delete("code");
-    } else {
-      url.searchParams.set("join", normalized);
-      url.searchParams.delete("event");
-      url.searchParams.delete("code");
-    }
-    global.history.replaceState({}, "", url);
+    stripJoinFromUrl();
     return normalized;
   }
 
@@ -132,4 +133,5 @@
     withEventQuery,
     withJoinQuery,
   };
+  stripJoinFromUrl();
 })(window);

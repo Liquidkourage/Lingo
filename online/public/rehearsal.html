@@ -226,24 +226,14 @@
       );
     }
 
-    function urlJoinCode() {
-      const params = new URLSearchParams(window.location.search);
-      return normalizeJoinCode(params.get('join') || params.get('code') || params.get('event'));
-    }
-
     function rehearsalEventCode() {
       const typed = normalizeJoinCode(els.joinCode && els.joinCode.value);
       if (typed && typed !== 'default') return typed;
-      const fromUrl = urlJoinCode();
-      if (fromUrl && fromUrl !== 'default') return fromUrl;
       return storedJoinCode();
     }
 
     function joinQuery(path) {
-      const code = rehearsalEventCode();
-      if (!code || code === 'default') return path;
-      const sep = path.includes('?') ? '&' : '?';
-      return `${path}${sep}join=${encodeURIComponent(code)}`;
+      return path;
     }
 
     function syncRehearsalLinks() {
@@ -272,12 +262,12 @@
         localStorage.setItem('lingo_join_code', normalized);
       }
       const url = new URL(window.location.href);
-      if (!normalized || normalized === 'default') {
+      if (url.searchParams.has('join') || url.searchParams.has('event') || url.searchParams.has('code')) {
         url.searchParams.delete('join');
-      } else {
-        url.searchParams.set('join', normalized);
+        url.searchParams.delete('event');
+        url.searchParams.delete('code');
+        window.history.replaceState({}, '', url);
       }
-      window.history.replaceState({}, '', url);
       syncRehearsalLinks();
     }
 
@@ -425,7 +415,7 @@
       }
     });
 
-    applyJoinCodeToPage(urlJoinCode() !== 'default' ? urlJoinCode() : storedJoinCode());
+    applyJoinCodeToPage(storedJoinCode());
     els.adminKey.value = storedKey();
     if (els.adminKey.value) {
       refresh().then(() => {

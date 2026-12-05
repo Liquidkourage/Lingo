@@ -140,14 +140,8 @@ async function pickRandomEventCode(db, client = db) {
   return String(word).trim().toLowerCase();
 }
 
-function joinPlayUrl(basePlayUrl, eventCode) {
-  const base = String(basePlayUrl || "").trim().replace(/\/$/, "") || "/play";
-  const code = normalizeEventCodeInput(eventCode);
-  if (!code || code === DEFAULT_EVENT_CODE) {
-    return base;
-  }
-  const separator = base.includes("?") ? "&" : "?";
-  return `${base}${separator}join=${encodeURIComponent(code)}`;
+function joinPlayUrl(basePlayUrl) {
+  return String(basePlayUrl || "").trim().replace(/\/$/, "") || "/play";
 }
 
 function displayJoinCode(eventCode) {

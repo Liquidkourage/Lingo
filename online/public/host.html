@@ -1592,14 +1592,14 @@
         <div class="host-connect">
           <div class="field">
             <label for="eventCodeInput">Join code</label>
-            <input id="eventCodeInput" type="text" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Auto-assigned" />
+            <input id="eventCodeInput" type="text" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Code on the venue screen" />
           </div>
           <div class="field">
             <label for="adminKey">Admin key</label>
             <input id="adminKey" type="password" autocomplete="current-password" placeholder="LINGO_ADMIN_KEY" />
           </div>
           <div class="host-connect-actions">
-            <button id="createEventBtn" class="secondary" type="button">New event (auto code)</button>
+            <button id="createEventBtn" class="secondary" type="button">Set code</button>
             <button id="connectBtn" class="good" type="button">Connect</button>
             <button id="refreshBtn" class="secondary" type="button">Refresh</button>
           </div>
@@ -2218,17 +2218,15 @@
         els.eventCodeInput.value = normalized === 'default' ? '' : normalized.toUpperCase();
       }
       setStoredEventCode(normalized);
-      if (options.updateUrl !== false) {
-        const url = new URL(window.location.href);
-        if (normalized === 'default') {
-          url.searchParams.delete('join');
-          url.searchParams.delete('event');
-        } else {
-          url.searchParams.set('join', normalized);
-          url.searchParams.delete('event');
+      const url = new URL(window.location.href);
+      let stripped = false;
+      ['join', 'code', 'event', 'eventCode'].forEach((key) => {
+        if (url.searchParams.has(key)) {
+          url.searchParams.delete(key);
+          stripped = true;
         }
-        window.history.replaceState({}, '', url);
-      }
+      });
+      if (stripped) window.history.replaceState({}, '', url);
       renderHostLinks(normalized);
       if (hostLiveStop) {
         ensureHostLiveSync();
@@ -2237,14 +2235,12 @@
 
     function renderHostLinks(eventCode) {
       if (!els.hostLinks) return;
-      const code = String(eventCode || hostEventCode()).trim().toLowerCase() || 'default';
-      const query = code === 'default' ? '' : `?join=${encodeURIComponent(code)}`;
       const pages = [
-        { label: 'Players', href: `/play${query}` },
+        { label: 'Players', href: '/play' },
         { label: 'Site', href: '/' },
-        { label: 'Venue', href: `/display${query}` },
-        { label: 'Bingo', href: `/bingo/calls${query}` },
-        { label: 'Rehearsal', href: `/rehearsal${query}` },
+        { label: 'Venue', href: '/display' },
+        { label: 'Bingo', href: '/bingo/calls' },
+        { label: 'Rehearsal', href: '/rehearsal' },
       ];
       els.hostLinks.replaceChildren(...pages.map((page) => {
         const link = document.createElement('a');
@@ -2356,17 +2352,33 @@
       setStatus(els.actionStatus, successText, 'success');
     }
 
-    async function createAutoAssignedEvent() {
+    async function createChosenEvent(code) {
+      const chosen = normalizeHostJoinCode(code || typedJoinCode());
+      if (!chosen || chosen === 'default' || !isValidJoinCode(chosen)) {
+        throw new Error('Type a 5-letter word to set the game code.');
+      }
       const response = await adminFetch('/api/admin/create-event', {
         method: 'POST',
-        body: JSON.stringify({}),
+        body: JSON.stringify({ eventCode: chosen }),
         eventCode: 'default',
       });
       const payload = await response.json();
       if (!response.ok || !payload.ok) {
-        throw new Error(payload.error || 'Could not create event.');
+        const message = payload.error || 'Could not set that code.';
+        if (/already in use/i.test(message)) {
+          applyHostEventCode(chosen);
+          await loadState(true);
+          await loadPlayers(true);
+          return { ...(currentState || {}), alreadyOpen: true, eventCode: chosen, joinCode: chosen.toUpperCase() };
+        }
+        throw new Error(message);
       }
       applyHostEventCode(payload.state.eventCode);
+      try {
+        localStorage.setItem('lingo_display_event_code', payload.state.eventCode);
+      } catch (_error) {
+        // The host still has the code. The venue screen keeps the code it already shows.
+      }
       currentState = payload.state;
       renderState();
       await loadPlayers(true);
@@ -3517,21 +3529,14 @@
           return;
         }
         setStoredKey(key);
-        if (!typedJoinCode()) {
-          const state = await createAutoAssignedEvent();
-          const joinCode = String(state.joinCode || state.eventCode || '').toUpperCase();
-          setStatus(
-            els.connectStatus,
-            joinCode
-              ? `Join code ${joinCode} assigned. Open /display, queue a word, then Start round.`
-              : 'Connected to backend.',
-            'success',
-          );
-        } else {
-          applyHostEventCode(hostEventCode());
-          await loadState(true);
-          await loadPlayers();
+        const typed = typedJoinCode();
+        if (!typed || !isValidJoinCode(typed)) {
+          setStatus(els.connectStatus, 'Enter the 5-letter code from the venue screen.', 'error');
+          return;
         }
+        applyHostEventCode(typed);
+        await loadState(true);
+        await loadPlayers();
         if (pollHandle) window.clearInterval(pollHandle);
         scheduleHostPolling();
         scheduleHostTick();
@@ -3548,10 +3553,13 @@
           return;
         }
         setStoredKey(key);
-        const state = await createAutoAssignedEvent();
+        const state = await createChosenEvent();
+        const joinCode = String(state.joinCode || state.eventCode || '').toUpperCase();
         setStatus(
           els.connectStatus,
-          `Join code "${String(state.joinCode || state.eventCode || '').toUpperCase()}" assigned. Share /play and this code on the venue screen.`,
+          state.alreadyOpen
+            ? `Paired with ${joinCode}.`
+            : `${joinCode} is the game code. Open the venue screen — it shows the code to pair with.`,
           'success',
         );
         if (pollHandle) window.clearInterval(pollHandle);
@@ -3856,16 +3864,14 @@
 
     wireHostModals();
 
-    const urlParams = new URLSearchParams(window.location.search);
-    const urlEventCode = urlParams.get('join') || urlParams.get('event');
-    const initialCode = normalizeHostJoinCode(urlEventCode || storedEventCode() || 'default');
-    applyHostEventCode(initialCode, { updateUrl: true });
+    const initialCode = normalizeHostJoinCode(storedEventCode() || 'default');
+    applyHostEventCode(initialCode);
 
     els.adminKey.value = storedKey();
     if (els.adminKey.value) {
       setStatus(
         els.connectStatus,
-        'Admin key saved. Click Connect for a new show (auto join code) or enter a code to resume.',
+        'Admin key saved. Open the venue screen for a code, type it here, then Connect. Set code uses a word you choose.',
         'success',
       );
     }
