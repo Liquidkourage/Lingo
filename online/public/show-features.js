@@ -93,9 +93,33 @@
     });
   }
 
-  const WILLO_W = 228;
-  const WILLO_H = Math.round(WILLO_W * (670 / 1238));
-  const BALL_SIZE = 46;
+  const WILLO_SCALE = 0.72;
+  const WILLO_FRAME_W = 320;
+  const WILLO_FRAME_H = 224;
+  const WILLO_W = WILLO_FRAME_W * WILLO_SCALE;
+  const WILLO_H = WILLO_FRAME_H * WILLO_SCALE;
+  const WILLO_FOOT_X = 160 * WILLO_SCALE;
+  const WILLO_FOOT_Y = 210 * WILLO_SCALE;
+  const WILLO_MOUTH_X = 258 * WILLO_SCALE;
+  const WILLO_MOUTH_Y = 176 * WILLO_SCALE;
+  const WILLO_FRAME_MS = 45;
+  const WILLO_WALK_SPEED = 520;
+  const WILLO_GRAVITY = 1100 * WILLO_SCALE;
+  const WILLO_BALL_W = 31 * WILLO_SCALE;
+  const WILLO_BALL_H = 30 * WILLO_SCALE;
+  const WILLO_DROP_START = 10;
+  const WILLO_DROP_END = 39;
+  const WILLO_RELEASE_FRAME = 16;
+  const WILLO_ATLAS = {
+    full: "/assets/willo/willo-atlas.png?v=1",
+    carry: "/assets/willo/carry-loop-atlas.png?v=1",
+    walk: "/assets/willo/walk-loop-atlas.png?v=1",
+    ball: "/assets/willo/golden-ball.png?v=1",
+  };
+  Object.values(WILLO_ATLAS).forEach((src) => {
+    const img = new Image();
+    img.src = src;
+  });
 
   function clampStage(min, max, value) {
     return Math.max(min, Math.min(max, value));
@@ -178,60 +202,101 @@
 
     const walk = document.createElement("div");
     walk.className = "willo-walk";
-    walk.style.setProperty("--willo-width", `${WILLO_W}px`);
-    walk.style.setProperty("--willo-height", `${WILLO_H}px`);
     walk.style.width = `${WILLO_W}px`;
     walk.style.height = `${WILLO_H}px`;
-    walk.style.transformOrigin = "center bottom";
-    const turn = document.createElement("div");
-    turn.className = "willo-turn";
-    const poses = {};
-    [
-      ["hop", "/assets/willo-hop.png?v=5", "WILLO"],
-      ["drop", "/assets/willo-drop.png?v=5", ""],
-    ].forEach(([name, src, alt]) => {
-      const img = document.createElement("img");
-      img.className = "willo-pose";
-      img.dataset.pose = name;
-      img.src = src;
-      img.alt = alt;
-      img.draggable = false;
-      turn.appendChild(img);
-      poses[name] = img;
-    });
-    walk.appendChild(turn);
+    const sprite = document.createElement("div");
+    sprite.className = "willo-sprite";
+    sprite.setAttribute("role", "img");
+    sprite.setAttribute("aria-label", "WILLO");
+    walk.appendChild(sprite);
     container.appendChild(walk);
 
     const targets = cardsOnScreen(container, count);
     container.dataset.willoDrops = String(targets.length);
-    const balls = targets.map((target) => {
-      const el = document.createElement("span");
-      el.className = "chase-ball";
-      container.appendChild(el);
-      return {
-        el,
-        card: target.card,
-        x: target.x,
-        y: target.landY || target.y,
-        row: target.row || 0,
-        born: false,
-        landed: false,
-        rotation: 0,
-      };
-    });
+    const loose = [];
+    const laneTop = targets.reduce((min, spot) => (
+      Number.isFinite(spot.top) ? Math.min(min, spot.top) : min
+    ), 860);
+    const footY = laneTop + 4;
 
     let frame = 0;
     let finished = false;
-    let poseName = "";
-    const started = performance.now();
-    const slot = targets.length > 16 ? 480 : 560;
-    const showMs = 160 + targets.length * slot + 700;
-    const safety = window.setTimeout(finish, reduced ? 1600 : showMs + 1200);
+    let mode = "carry";
+    let modeTime = 0;
+    let carryTime = 0;
+    let emptyTime = 0;
+    let emptySince = 0;
+    let nextDrop = 0;
+    let released = false;
+    let footX = -WILLO_W * 0.4;
+    let lastNow = performance.now();
+    const dropFrames = WILLO_DROP_END - WILLO_DROP_START + 1;
+    const safety = window.setTimeout(finish, reduced ? 1600 : 4000 + targets.length * 1800);
 
-    function placeBall(ball, x, y, scale, opacity, scaleY) {
-      const sy = scaleY == null ? scale : scaleY;
-      ball.el.style.opacity = String(opacity);
-      ball.el.style.transform = `translate3d(${x - BALL_SIZE / 2}px, ${y - BALL_SIZE / 2}px, 0) rotate(${ball.rotation}deg) scale(${scale}, ${sy})`;
+    function releaseFootX(spot) {
+      return spot.x - (WILLO_MOUTH_X - WILLO_FOOT_X);
+    }
+
+    function drawSprite(which, index) {
+      const col = index % 10;
+      const row = which === "full" ? Math.floor(index / 10) : 0;
+      const sheetH = which === "full" ? 1120 : WILLO_FRAME_H;
+      sprite.style.backgroundImage = `url("${WILLO_ATLAS[which]}")`;
+      sprite.style.backgroundSize = `${3200 * WILLO_SCALE}px ${sheetH * WILLO_SCALE}px`;
+      sprite.style.backgroundPosition = `${-col * WILLO_W}px ${-row * WILLO_H}px`;
+    }
+
+    function placeDog() {
+      walk.style.transform = `translate3d(${footX - WILLO_FOOT_X}px, ${footY - WILLO_FOOT_Y}px, 0)`;
+    }
+
+    function placeGolden(ball) {
+      ball.el.style.transform = `translate3d(${ball.x - WILLO_BALL_W / 2}px, ${ball.y - WILLO_BALL_H / 2}px, 0)`;
+    }
+
+    function spawnBall(spot) {
+      const el = document.createElement("img");
+      el.className = "willo-golden";
+      el.src = WILLO_ATLAS.ball;
+      el.alt = "";
+      el.draggable = false;
+      el.style.width = `${WILLO_BALL_W}px`;
+      el.style.height = `${WILLO_BALL_H}px`;
+      container.appendChild(el);
+      const ball = {
+        el,
+        x: footX - WILLO_FOOT_X + WILLO_MOUTH_X,
+        mouthY: footY - WILLO_FOOT_Y + WILLO_MOUTH_Y,
+        y: footY - WILLO_FOOT_Y + WILLO_MOUTH_Y,
+        bornAt: performance.now(),
+        landY: spot.landY || spot.y,
+        landed: false,
+        card: spot.card,
+      };
+      loose.push(ball);
+      placeGolden(ball);
+    }
+
+    function stepBalls(now) {
+      loose.forEach((ball) => {
+        if (!ball.landed) {
+          const t = Math.max(0, (now - ball.bornAt) / 1000);
+          const next = ball.mouthY + 0.5 * WILLO_GRAVITY * t * t;
+          if (next >= ball.landY) {
+            ball.y = ball.landY;
+            ball.landed = true;
+            const ring = document.createElement("span");
+            ring.className = "chase-land";
+            ring.style.left = `${ball.x}px`;
+            ring.style.top = `${ball.y}px`;
+            container.appendChild(ring);
+            if (ball.card) ball.card.classList.add("is-ball-catch");
+          } else {
+            ball.y = next;
+          }
+        }
+        placeGolden(ball);
+      });
     }
 
     function finish() {
@@ -239,7 +304,7 @@
       finished = true;
       if (frame) window.cancelAnimationFrame(frame);
       window.clearTimeout(safety);
-      balls.forEach((ball) => {
+      loose.forEach((ball) => {
         if (ball.card) ball.card.classList.remove("is-ball-catch");
       });
       container.classList.remove("is-active", "is-reduced", "is-chasing");
@@ -247,138 +312,85 @@
       container._communismClear = null;
     }
 
-    function setPose(name) {
-      if (poseName === name) return;
-      poseName = name;
-      Object.keys(poses).forEach((key) => {
-        poses[key].style.opacity = key === name ? "1" : "0";
-      });
-    }
-
-    function mouthOf(left, top, pose, scaleX, scaleY) {
-      const localX = pose === "drop" ? 0.91 : 0.89;
-      const localY = pose === "drop" ? 0.56 : 0.36;
-      const sx = scaleX || 1;
-      const sy = scaleY || 1;
-      return {
-        x: left + WILLO_W / 2 + (localX - 0.5) * WILLO_W * sx,
-        y: top + WILLO_H * (1 - (1 - localY) * sy),
-      };
-    }
-
-    const laneTop = targets.reduce((min, spot) => (
-      Number.isFinite(spot.top) ? Math.min(min, spot.top) : min
-    ), 860);
-
-    function dock(spot) {
-      return {
-        left: spot.x - 0.9 * WILLO_W,
-        top: Math.max(4, laneTop - WILLO_H + 6),
-      };
-    }
-
     if (reduced) {
-      setPose("drop");
-      const home = dock(targets[0] || { x: 960, y: 700, top: 620 });
-      walk.style.transform = `translate3d(${home.left}px, ${home.top}px, 0)`;
-      balls.forEach((ball) => {
-        ball.rotation = 12;
-        placeBall(ball, ball.x, ball.y, 0.62, 1);
-        if (ball.card) ball.card.classList.add("is-ball-catch");
+      if (targets[0]) footX = releaseFootX(targets[0]);
+      drawSprite("carry", 0);
+      placeDog();
+      targets.forEach((spot) => {
+        const el = document.createElement("img");
+        el.className = "willo-golden";
+        el.src = WILLO_ATLAS.ball;
+        el.alt = "";
+        el.draggable = false;
+        el.style.width = `${WILLO_BALL_W}px`;
+        el.style.height = `${WILLO_BALL_H}px`;
+        container.appendChild(el);
+        const ball = {
+          el,
+          x: spot.x,
+          y: spot.landY || spot.y,
+          landed: true,
+          card: spot.card,
+        };
+        if (spot.card) spot.card.classList.add("is-ball-catch");
+        placeGolden(ball);
+        loose.push(ball);
       });
       container._communismClear = finish;
       return;
     }
 
-    const first = targets[0] || { x: 960, y: 780, top: 700, row: 0 };
-    const intro = { x: first.x - WILLO_W * 1.25, y: first.y, top: first.top, row: 0 };
-    let anchor = null;
-    turn.style.transformOrigin = "center bottom";
-
     function tick(now) {
       if (finished) return;
-      const elapsed = now - started;
-      if (elapsed >= showMs) {
-        finish();
-        return;
-      }
-      const index = Math.min(targets.length - 1, Math.max(0, Math.floor(Math.max(0, elapsed - 160) / slot)));
-      const into = Math.min(1, Math.max(0, (elapsed - 160 - index * slot) / slot));
-      const spot = targets[index];
-      const to = dock(spot);
-      if (!anchor) anchor = dock(intro);
-      const anticipate = 0.16;
-      const travelEnd = 0.5;
-      let pose = "hop";
-      let squashX = 1;
-      let squashY = 1;
-      let ease = 0;
-      let hop = 0;
-      let tilt = 0;
-      if (into < anticipate) {
-        const wind = Math.sin((into / anticipate) * Math.PI);
-        squashX = 1 + 0.2 * wind;
-        squashY = 1 - 0.24 * wind;
-        tilt = -10 * wind;
-      } else if (into < travelEnd) {
-        const travel = (into - anticipate) / (travelEnd - anticipate);
-        const stretch = Math.sin(Math.PI * travel);
-        ease = 1 - (1 - travel) * (1 - travel);
-        ease += 0.07 * Math.sin(travel * Math.PI);
-        hop = stretch * 92;
-        squashX = 1 - 0.14 * stretch;
-        squashY = 1 + 0.24 * stretch;
-        tilt = 18 * stretch;
-      } else {
-        pose = "drop";
-        ease = 1;
-        const pop = Math.sin(Math.min(1, ((into - travelEnd) / (1 - travelEnd)) * 1.35) * Math.PI);
-        squashX = 1 + 0.18 * pop;
-        squashY = 1 - 0.22 * pop;
-        tilt = -6 * pop;
-      }
-      const left = anchor.left + (to.left - anchor.left) * ease;
-      const top = Math.max(4, anchor.top + (to.top - anchor.top) * ease - hop);
-      if (into >= 0.98) anchor = { left: to.left, top: to.top };
-      setPose(pose);
-      turn.style.transform = `scale(${squashX.toFixed(3)}, ${squashY.toFixed(3)})`;
-      walk.style.transform = `translate3d(${left}px, ${top}px, 0) rotate(${tilt.toFixed(2)}deg)`;
+      const dt = Math.min(120, Math.max(0, now - lastNow));
+      lastNow = now;
 
-      const mouth = mouthOf(left, top, pose, squashX, squashY);
-      const ball = balls[index];
-      if (ball && pose === "drop" && !ball.born) {
-        ball.born = true;
-        ball.bornAt = now;
-        ball.fromX = mouth.x;
-        ball.fromY = mouth.y;
+      if (mode === "carry" || mode === "empty") {
+        footX += WILLO_WALK_SPEED * dt / 1000;
       }
-      balls.forEach((item) => {
-        if (!item.born) return;
-        if (item.landed) {
-          const since = now - item.landedAt;
-          const bounce = since < 220 ? Math.sin((since / 220) * Math.PI) : 0;
-          placeBall(item, item.x, item.y - bounce * 22, 0.92 + bounce * 0.28, 1, 0.92 - bounce * 0.24);
+
+      if (mode === "carry" && nextDrop < targets.length && footX >= releaseFootX(targets[nextDrop])) {
+        footX = releaseFootX(targets[nextDrop]);
+        mode = "drop";
+        modeTime = 0;
+        released = false;
+      }
+
+      if (mode === "drop") {
+        const prevLocal = Math.floor(modeTime / WILLO_FRAME_MS);
+        modeTime += dt;
+        const local = Math.min(dropFrames - 1, Math.floor(modeTime / WILLO_FRAME_MS));
+        const prevAbs = WILLO_DROP_START + Math.min(dropFrames - 1, prevLocal);
+        const abs = WILLO_DROP_START + local;
+        if (!released && prevAbs < WILLO_RELEASE_FRAME && abs >= WILLO_RELEASE_FRAME) {
+          released = true;
+          spawnBall(targets[nextDrop]);
+        }
+        drawSprite("full", abs);
+        if (modeTime >= dropFrames * WILLO_FRAME_MS) {
+          nextDrop += 1;
+          if (nextDrop >= targets.length) {
+            mode = "empty";
+            emptySince = now;
+          } else {
+            mode = "carry";
+          }
+        }
+      } else if (mode === "carry") {
+        carryTime += dt;
+        drawSprite("carry", Math.floor(carryTime / WILLO_FRAME_MS) % 10);
+      } else {
+        emptyTime += dt;
+        drawSprite("walk", Math.floor(emptyTime / WILLO_FRAME_MS) % 10);
+        const settled = loose.every((ball) => ball.landed);
+        if (footX > 1980 && settled && now - emptySince > 400) {
+          finish();
           return;
         }
-        const age = Math.min(1, (now - item.bornAt) / 260);
-        const drop = age * age;
-        const x = item.fromX + (item.x - item.fromX) * (1 - (1 - age) * (1 - age));
-        const y = item.fromY + (item.y - item.fromY) * drop;
-        item.rotation += 46;
-        const stretch = 1 - age * 0.15;
-        placeBall(item, x, y, stretch + 0.18, 1, stretch - 0.08);
-        if (age >= 1) {
-          item.landed = true;
-          item.landedAt = now;
-          placeBall(item, item.x, item.y, 1.2, 1, 0.72);
-          const ring = document.createElement("span");
-          ring.className = "chase-land";
-          ring.style.left = `${item.x}px`;
-          ring.style.top = `${item.y}px`;
-          container.appendChild(ring);
-          if (item.card) item.card.classList.add("is-ball-catch");
-        }
-      });
+      }
+
+      placeDog();
+      stepBalls(now);
       frame = window.requestAnimationFrame(tick);
     }
 
