@@ -3199,6 +3199,7 @@
       if (IS_DEMO || isSignedIn() || isViewerJoined()) return;
       if (getPlayerToken()) return;
       if (guessDraftDirty || isEditingGuessCapture()) return;
+      if (document.activeElement === els.joinCodeInput) return;
       if (isLiveRound(phase)) return;
       if (phase !== 'idle') return;
       const focusGuest = els.authTabGuest.classList.contains('is-active');
@@ -3207,6 +3208,7 @@
       if (document.activeElement === els.guessCapture) return;
       window.requestAnimationFrame(() => {
         if (guessDraftDirty || isEditingGuessCapture() || isViewerJoined()) return;
+        if (document.activeElement === els.joinCodeInput) return;
         target.focus({ preventScroll: true });
       });
     }
