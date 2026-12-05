@@ -93,7 +93,14 @@
     });
   }
 
-  function triggerBallsplosion(container) {
+  const WILLO_WIDTH = 780;
+  const WILLO_TOP = 168;
+  const WILLO_HEIGHT = Math.round(WILLO_WIDTH * (660 / 1102));
+  const WILLO_WALK_MS = 3800;
+  const WILLO_MOUTH_X = 0.88;
+  const WILLO_MOUTH_Y = 0.34;
+
+  function triggerBallsplosion(container, count) {
     if (!container) return;
     if (typeof container._communismClear === "function") {
       container._communismClear();
@@ -104,20 +111,66 @@
     container.classList.toggle("is-reduced", reduced);
     container.classList.add("is-active");
 
-    const decree = document.createElement("img");
-    decree.className = "willo-decree";
-    decree.src = "/assets/willo-decree.jpg";
-    decree.alt = "WILLO decrees communism. Enjoy, Ballsheviks!";
-    decree.draggable = false;
-    container.appendChild(decree);
+    const topLine = document.createElement("p");
+    topLine.className = "willo-banner willo-banner-top";
+    topLine.textContent = "WILLO decrees communism";
+    const bottomLine = document.createElement("p");
+    bottomLine.className = "willo-banner willo-banner-line";
+    bottomLine.textContent = "Enjoy, Ballsheviks!";
+    container.append(topLine, bottomLine);
+
+    const walk = document.createElement("div");
+    walk.className = "willo-walk";
+    walk.style.setProperty("--willo-width", `${WILLO_WIDTH}px`);
+    walk.style.setProperty("--willo-top", `${WILLO_TOP}px`);
+    walk.style.setProperty("--willo-height", `${WILLO_HEIGHT}px`);
+    walk.style.setProperty("--willo-walk", `${WILLO_WALK_MS}ms`);
+    const bob = document.createElement("div");
+    bob.className = "willo-bob";
+    [0, 1].forEach((frame) => {
+      const stride = document.createElement("img");
+      stride.className = `willo-stride ${frame === 0 ? "is-a" : "is-b"}`;
+      stride.src = `/assets/willo-stride-${frame}.png`;
+      stride.alt = frame === 0 ? "WILLO" : "";
+      stride.draggable = false;
+      bob.appendChild(stride);
+    });
+    walk.appendChild(bob);
+    container.appendChild(walk);
+
+    const total = Math.max(10, Math.min(Number(count) || 14, 18));
+    const timers = [];
+    const dogLeftAt = (elapsed) => {
+      if (reduced) return (1920 - WILLO_WIDTH) / 2;
+      const progress = Math.min(0.96, Math.max(0, elapsed / WILLO_WALK_MS));
+      return -WILLO_WIDTH + progress * (1920 + WILLO_WIDTH);
+    };
+    for (let i = 0; i < total; i += 1) {
+      const delay = reduced ? 80 : 520 + i * 170;
+      timers.push(window.setTimeout(() => {
+        if (!container.classList.contains("is-active")) return;
+        const mouthX = dogLeftAt(delay) + WILLO_WIDTH * WILLO_MOUTH_X;
+        const mouthY = WILLO_TOP + WILLO_HEIGHT * WILLO_MOUTH_Y;
+        const targetX = Math.max(90, Math.min(1820, mouthX + 70 + (i % 4) * 86));
+        const targetY = 820 + (i % 5) * 28;
+        const ball = document.createElement("span");
+        ball.className = "ballsplosion-ball";
+        ball.style.left = `${Math.round(mouthX)}px`;
+        ball.style.top = `${Math.round(mouthY)}px`;
+        ball.style.setProperty("--dx", `${Math.round(targetX - mouthX)}px`);
+        ball.style.setProperty("--dy", `${Math.round(targetY - mouthY)}px`);
+        container.appendChild(ball);
+      }, delay));
+    }
 
     const done = window.setTimeout(() => {
       container.classList.remove("is-active", "is-reduced");
       container.replaceChildren();
       container._communismClear = null;
-    }, reduced ? 1600 : 3900);
+    }, reduced ? 1600 : 4700);
 
     container._communismClear = () => {
+      timers.forEach((timer) => window.clearTimeout(timer));
       window.clearTimeout(done);
     };
   }

@@ -124,59 +124,189 @@
 }
 
 .ballsplosion-overlay.is-active {
-  background: rgba(1, 8, 24, 0.55);
+  background: rgba(1, 8, 24, 0.28);
 }
 
 .stage:has(.ballsplosion-overlay.is-active) .logo-wrap {
   visibility: hidden;
 }
 
-.willo-decree {
+.willo-banner {
   position: absolute;
   left: 50%;
-  top: 50px;
-  width: 1440px;
-  height: auto;
-  transform: translateX(-50%) scale(0.94);
-  transform-origin: center top;
+  z-index: 6;
+  margin: 0;
+  padding: 8px 34px 10px;
+  transform: translateX(-50%) translateY(-16px);
+  background: linear-gradient(180deg, #d32732 0%, #8d1219 100%);
+  color: #fff4d2;
+  font-family: Georgia, "Palatino Linotype", Palatino, serif;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border: 3px solid #e8c56a;
+  border-radius: 10px;
+  box-shadow:
+    0 6px 0 rgba(0, 0, 0, 0.45),
+    0 0 16px rgba(255, 204, 0, 0.28);
   opacity: 0;
-  filter: drop-shadow(0 22px 28px rgba(0, 0, 0, 0.55));
 }
 
-.ballsplosion-overlay.is-active .willo-decree {
-  animation: willo-decree-in 3.8s ease forwards;
+.willo-banner-top {
+  top: 18px;
+  font-size: 40px;
 }
 
-.ballsplosion-overlay.is-reduced .willo-decree {
+.willo-banner-line {
+  top: 84px;
+  font-size: 30px;
+}
+
+.ballsplosion-overlay.is-active .willo-banner {
+  animation: willo-banner-in 0.4s ease forwards;
+}
+
+.ballsplosion-overlay.is-active .willo-banner-line {
+  animation-delay: 0.12s;
+}
+
+.ballsplosion-overlay.is-reduced .willo-banner {
   animation: none;
   opacity: 1;
-  transform: translateX(-50%) scale(1);
+  transform: translateX(-50%);
 }
 
-@keyframes willo-decree-in {
+@keyframes willo-banner-in {
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+.willo-walk {
+  position: absolute;
+  left: 0;
+  top: var(--willo-top, 168px);
+  width: var(--willo-width, 780px);
+  height: var(--willo-height, 467px);
+  z-index: 2;
+  transform: translate3d(calc(var(--willo-width, 780px) * -1), 0, 0);
+  filter: drop-shadow(0 16px 12px rgba(0, 0, 0, 0.45));
+}
+
+.ballsplosion-overlay.is-active .willo-walk {
+  animation: willo-cross var(--willo-walk, 3.8s) linear forwards;
+}
+
+.ballsplosion-overlay.is-reduced .willo-walk {
+  animation: none;
+  transform: translate3d(calc((1920px - var(--willo-width, 780px)) / 2), 0, 0);
+}
+
+@keyframes willo-cross {
+  from { transform: translate3d(calc(var(--willo-width, 780px) * -1), 0, 0); }
+  to { transform: translate3d(1920px, 0, 0); }
+}
+
+.willo-bob {
+  position: absolute;
+  inset: 0;
+}
+
+.ballsplosion-overlay.is-active:not(.is-reduced) .willo-bob {
+  animation: willo-bob 0.32s ease-in-out infinite;
+}
+
+@keyframes willo-bob {
+  0%, 100% { transform: translateY(0) rotate(-1.2deg); }
+  50% { transform: translateY(-12px) rotate(1.2deg); }
+}
+
+.willo-stride {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+.willo-stride.is-b {
+  opacity: 0;
+}
+
+.ballsplosion-overlay.is-active:not(.is-reduced) .willo-stride.is-a {
+  animation: willo-step-a 0.34s steps(1, end) infinite;
+}
+
+.ballsplosion-overlay.is-active:not(.is-reduced) .willo-stride.is-b {
+  animation: willo-step-b 0.34s steps(1, end) infinite;
+}
+
+@keyframes willo-step-a {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+@keyframes willo-step-b {
+  0%, 49% { opacity: 0; }
+  50%, 100% { opacity: 1; }
+}
+
+.ballsplosion-ball {
+  position: absolute;
+  z-index: 5;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.92);
+  background: radial-gradient(circle at 32% 30%, #fff 0%, #ffcc00 42%, #c8961a 100%);
+  box-shadow: 0 0 16px rgba(255, 204, 0, 0.8);
+  opacity: 0;
+}
+
+.ballsplosion-overlay.is-active .ballsplosion-ball {
+  animation: ballsplosion-fly 0.72s cubic-bezier(0.15, 0.7, 0.3, 1) forwards;
+}
+
+@keyframes ballsplosion-fly {
   0% {
-    opacity: 0;
-    transform: translateX(-50%) scale(0.94);
-  }
-  12% {
     opacity: 1;
-    transform: translateX(-50%) scale(1);
+    transform: translate(-50%, -40%) scale(0.45);
   }
-  78% {
+  22% {
     opacity: 1;
-    transform: translateX(-50%) scale(1);
+    transform: translate(calc(-50% + var(--dx) * 0.18), calc(-50% - 24px)) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translateX(-50%) scale(1.015);
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.78);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ballsplosion-overlay.is-active .willo-decree {
+  .ballsplosion-overlay.is-active .willo-walk,
+  .ballsplosion-overlay.is-active .willo-bob,
+  .ballsplosion-overlay.is-active .willo-stride,
+  .ballsplosion-overlay.is-active .willo-banner,
+  .ballsplosion-overlay.is-active .ballsplosion-ball {
     animation: none;
+  }
+
+  .ballsplosion-overlay.is-active .willo-walk {
+    transform: translate3d(calc((1920px - var(--willo-width, 780px)) / 2), 0, 0);
+  }
+
+  .willo-banner {
     opacity: 1;
-    transform: translateX(-50%) scale(1);
+    transform: translateX(-50%);
+  }
+
+  .willo-stride.is-b {
+    opacity: 0;
   }
 }
 
