@@ -117,10 +117,81 @@
     walk: "/assets/willo/walk-loop-atlas.png?v=1",
     ball: "/assets/willo/golden-ball.png?v=1",
   };
-  Object.values(WILLO_ATLAS).forEach((src) => {
-    const img = new Image();
-    img.src = src;
-  });
+  const DOG_DRAW_W = Math.round(WILLO_W);
+  const DOG_DRAW_H = Math.round(WILLO_H);
+  const BALL_DRAW_W = Math.max(1, Math.round(WILLO_BALL_W));
+  const BALL_DRAW_H = Math.max(1, Math.round(WILLO_BALL_H));
+  const doggoReel = { full: [], carry: [], walk: [], ball: null };
+  const doggoSource = { full: null, carry: null, walk: null, ball: null };
+
+  function loadImage(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error(src));
+      img.src = src;
+    });
+  }
+
+  function rasterFrame(img, sx, sy, sw, sh, dw, dh) {
+    const sheet = document.createElement("canvas");
+    sheet.width = dw;
+    sheet.height = dh;
+    const draw = sheet.getContext("2d", { alpha: true });
+    draw.imageSmoothingEnabled = true;
+    draw.imageSmoothingQuality = "high";
+    draw.drawImage(img, sx, sy, sw, sh, 0, 0, dw, dh);
+    return sheet;
+  }
+
+  function compileFrame(img, sx, sy, sw, sh, dw, dh) {
+    if (typeof createImageBitmap !== "function") {
+      return Promise.resolve(rasterFrame(img, sx, sy, sw, sh, dw, dh));
+    }
+    return createImageBitmap(img, sx, sy, sw, sh, {
+      resizeWidth: dw,
+      resizeHeight: dh,
+      resizeQuality: "high",
+    }).catch(() => rasterFrame(img, sx, sy, sw, sh, dw, dh));
+  }
+
+  function compileAtlas(img, count) {
+    const jobs = [];
+    for (let index = 0; index < count; index += 1) {
+      const col = index % 10;
+      const row = Math.floor(index / 10);
+      jobs.push(compileFrame(
+        img,
+        col * WILLO_FRAME_W,
+        row * WILLO_FRAME_H,
+        WILLO_FRAME_W,
+        WILLO_FRAME_H,
+        DOG_DRAW_W,
+        DOG_DRAW_H,
+      ));
+    }
+    return Promise.all(jobs);
+  }
+
+  const doggoCompiled = Promise.all([
+    loadImage(WILLO_ATLAS.full).then((img) => {
+      doggoSource.full = img;
+      return compileAtlas(img, 50);
+    }).then((frames) => { doggoReel.full = frames; }),
+    loadImage(WILLO_ATLAS.carry).then((img) => {
+      doggoSource.carry = img;
+      return compileAtlas(img, 10);
+    }).then((frames) => { doggoReel.carry = frames; }),
+    loadImage(WILLO_ATLAS.walk).then((img) => {
+      doggoSource.walk = img;
+      return compileAtlas(img, 10);
+    }).then((frames) => { doggoReel.walk = frames; }),
+    loadImage(WILLO_ATLAS.ball).then((img) => {
+      doggoSource.ball = img;
+      return compileFrame(img, 0, 0, img.naturalWidth || 31, img.naturalHeight || 30, BALL_DRAW_W, BALL_DRAW_H);
+    }).then((frame) => { doggoReel.ball = frame; }),
+  ]).catch(() => null);
 
   function clampStage(min, max, value) {
     return Math.max(min, Math.min(max, value));
@@ -201,16 +272,14 @@
     bottomLine.textContent = "Enjoy, Ballsheviks!";
     container.append(topLine, bottomLine);
 
-    const walk = document.createElement("div");
-    walk.className = "willo-walk";
-    walk.style.width = `${WILLO_W}px`;
-    walk.style.height = `${WILLO_H}px`;
-    const sprite = document.createElement("div");
-    sprite.className = "willo-sprite";
-    sprite.setAttribute("role", "img");
-    sprite.setAttribute("aria-label", "Doggo");
-    walk.appendChild(sprite);
-    container.appendChild(walk);
+    const canvas = document.createElement("canvas");
+    canvas.className = "doggo-stage";
+    canvas.width = 1920;
+    canvas.height = 1080;
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", "Doggo");
+    const ctx = canvas.getContext("2d", { alpha: true });
+    container.appendChild(canvas);
 
     const targets = cardsOnScreen(container, count);
     container.dataset.willoDrops = String(targets.length);
@@ -231,6 +300,8 @@
     const walkOrigin = footX;
     const walkFramePx = WILLO_STRIDE / 10;
     let lastNow = performance.now();
+    let dogWhich = "carry";
+    let dogIndex = 0;
     const dropFrames = WILLO_DROP_PLAY_END - WILLO_DROP_START + 1;
     const safety = window.setTimeout(finish, reduced ? 1600 : 4000 + targets.length * 1800);
 
@@ -238,34 +309,46 @@
       return spot.x - (WILLO_MOUTH_X - WILLO_FOOT_X);
     }
 
-    function drawSprite(which, index) {
-      const col = index % 10;
-      const row = which === "full" ? Math.floor(index / 10) : 0;
-      const sheetH = which === "full" ? 1120 : WILLO_FRAME_H;
-      sprite.style.backgroundImage = `url("${WILLO_ATLAS[which]}")`;
-      sprite.style.backgroundSize = `${3200 * WILLO_SCALE}px ${sheetH * WILLO_SCALE}px`;
-      sprite.style.backgroundPosition = `${-col * WILLO_W}px ${-row * WILLO_H}px`;
+    function showDog(which, index) {
+      dogWhich = which;
+      dogIndex = index;
     }
 
-    function placeDog() {
-      walk.style.transform = `translate3d(${footX - WILLO_FOOT_X}px, ${footY - WILLO_FOOT_Y}px, 0)`;
-    }
-
-    function placeGolden(ball) {
-      ball.el.style.transform = `translate3d(${ball.x - WILLO_BALL_W / 2}px, ${ball.y - WILLO_BALL_H / 2}px, 0)`;
+    function paint() {
+      ctx.clearRect(0, 0, 1920, 1080);
+      const ballBitmap = doggoReel.ball;
+      loose.forEach((ball) => {
+        const dx = Math.round(ball.x - BALL_DRAW_W / 2);
+        const dy = Math.round(ball.y - BALL_DRAW_H / 2);
+        if (ballBitmap) ctx.drawImage(ballBitmap, dx, dy, BALL_DRAW_W, BALL_DRAW_H);
+        else if (doggoSource.ball) ctx.drawImage(doggoSource.ball, dx, dy, BALL_DRAW_W, BALL_DRAW_H);
+      });
+      const dx = Math.round(footX - WILLO_FOOT_X);
+      const dy = Math.round(footY - WILLO_FOOT_Y);
+      const bitmap = doggoReel[dogWhich] && doggoReel[dogWhich][dogIndex];
+      if (bitmap) {
+        ctx.drawImage(bitmap, dx, dy, DOG_DRAW_W, DOG_DRAW_H);
+        return;
+      }
+      const sheet = doggoSource[dogWhich];
+      if (!sheet) return;
+      const col = dogIndex % 10;
+      const row = dogWhich === "full" ? Math.floor(dogIndex / 10) : 0;
+      ctx.drawImage(
+        sheet,
+        col * WILLO_FRAME_W,
+        row * WILLO_FRAME_H,
+        WILLO_FRAME_W,
+        WILLO_FRAME_H,
+        dx,
+        dy,
+        DOG_DRAW_W,
+        DOG_DRAW_H,
+      );
     }
 
     function spawnBall(spot) {
-      const el = document.createElement("img");
-      el.className = "willo-golden";
-      el.src = WILLO_ATLAS.ball;
-      el.alt = "";
-      el.draggable = false;
-      el.style.width = `${WILLO_BALL_W}px`;
-      el.style.height = `${WILLO_BALL_H}px`;
-      container.appendChild(el);
-      const ball = {
-        el,
+      loose.push({
         x: footX - WILLO_FOOT_X + WILLO_MOUTH_X,
         mouthY: footY - WILLO_FOOT_Y + WILLO_MOUTH_Y,
         y: footY - WILLO_FOOT_Y + WILLO_MOUTH_Y,
@@ -273,9 +356,7 @@
         landY: spot.landY || spot.y,
         landed: false,
         card: spot.card,
-      };
-      loose.push(ball);
-      placeGolden(ball);
+      });
     }
 
     function stepBalls(now) {
@@ -296,7 +377,6 @@
             ball.y = next;
           }
         }
-        placeGolden(ball);
       });
     }
 
@@ -313,32 +393,20 @@
       container._communismClear = null;
     }
 
-    if (reduced) {
+    function showReduced() {
       if (targets[0]) footX = releaseFootX(targets[0]);
-      drawSprite("carry", 0);
-      placeDog();
+      showDog("carry", 0);
       targets.forEach((spot) => {
-        const el = document.createElement("img");
-        el.className = "willo-golden";
-        el.src = WILLO_ATLAS.ball;
-        el.alt = "";
-        el.draggable = false;
-        el.style.width = `${WILLO_BALL_W}px`;
-        el.style.height = `${WILLO_BALL_H}px`;
-        container.appendChild(el);
         const ball = {
-          el,
           x: spot.x,
           y: spot.landY || spot.y,
           landed: true,
           card: spot.card,
         };
         if (spot.card) spot.card.classList.add("is-ball-catch");
-        placeGolden(ball);
         loose.push(ball);
       });
-      container._communismClear = finish;
-      return;
+      paint();
     }
 
     function tick(now) {
@@ -367,7 +435,7 @@
           released = true;
           spawnBall(targets[nextDrop]);
         }
-        drawSprite("full", abs);
+        showDog("full", abs);
         if (modeTime >= dropFrames * WILLO_DROP_FRAME_MS) {
           nextDrop += 1;
           if (nextDrop >= targets.length) {
@@ -379,10 +447,10 @@
         }
       } else if (mode === "carry") {
         const step = Math.floor((footX - walkOrigin) / walkFramePx);
-        drawSprite("carry", ((step % 10) + 10) % 10);
+        showDog("carry", ((step % 10) + 10) % 10);
       } else {
         const step = Math.floor((footX - walkOrigin) / walkFramePx);
-        drawSprite("walk", ((step % 10) + 10) % 10);
+        showDog("walk", ((step % 10) + 10) % 10);
         const settled = loose.every((ball) => ball.landed);
         if (footX > 1980 && settled && now - emptySince > 400) {
           finish();
@@ -390,13 +458,24 @@
         }
       }
 
-      placeDog();
       stepBalls(now);
+      paint();
+      frame = window.requestAnimationFrame(tick);
+    }
+
+    function begin() {
+      if (finished) return;
+      lastNow = performance.now();
+      if (reduced) {
+        showReduced();
+        return;
+      }
       frame = window.requestAnimationFrame(tick);
     }
 
     container._communismClear = finish;
-    frame = window.requestAnimationFrame(tick);
+    if (doggoReel.carry.length) begin();
+    else doggoCompiled.then(() => begin());
   }
 
   function renderBingoCallHistory(container, calls, latest) {
