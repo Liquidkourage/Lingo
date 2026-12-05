@@ -9,7 +9,7 @@
 
   function isJoinCodeFormat(value) {
     const code = normalizeJoinCode(value);
-    return code === DEFAULT_EVENT_CODE || /^\d{4}$/.test(code);
+    return code === DEFAULT_EVENT_CODE || /^[a-z]{5}$/.test(code);
   }
 
   function resolveJoinCodeFromUrl() {
@@ -18,7 +18,7 @@
     if (fromJoin && fromJoin.trim()) {
       return normalizeJoinCode(fromJoin);
     }
-    const match = String(global.location.pathname || "").match(/^\/join\/(\d{4})$/);
+    const match = String(global.location.pathname || "").match(/^\/join\/([a-z]{5})$/i);
     if (match) {
       return normalizeJoinCode(match[1]);
     }
@@ -113,7 +113,7 @@
   function applyJoinCode(code) {
     const normalized = normalizeJoinCode(code);
     if (!isJoinCodeFormat(normalized)) {
-      throw new Error("The public code is 4 digits.");
+      throw new Error("Join code must be exactly 5 letters.");
     }
     rememberJoinCode(normalized);
     stripJoinFromUrl();
@@ -125,7 +125,7 @@
     if (!normalized || normalized === DEFAULT_EVENT_CODE) {
       return "";
     }
-    return /^\d{4}$/.test(normalized) ? normalized : normalized.toUpperCase();
+    return normalized.toUpperCase();
   }
 
   global.TypeoEvent = {

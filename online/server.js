@@ -2670,9 +2670,6 @@ function serializeState(row) {
       : null,
     allSubmittedGraceSeconds: ALL_SUBMITTED_GRACE_SECONDS,
     rejectIllegalWords: Boolean(row.reject_illegal_words),
-    handoffJoinCode: /^\d{4}$/.test(String(row.handoff_join_code || "").trim())
-      ? String(row.handoff_join_code).trim()
-      : "",
     phaseEndsAtIso: phaseEndsAtIsoForState(row),
     serverNowIso: nowIso(),
     ...timerRemainingForState(row),
@@ -3182,42 +3179,89 @@ app.get("/health", async (_req, res) => {
   }
 });
 
+function normalizePairCode(value) {
+  const code = String(value || "").trim();
+  if (!/^\d{4}$/.test(code)) {
+    throw new Error("The pair code is 4 digits.");
+  }
+  return code;
+}
+
+async function pickDisplayPairCode(client = pool) {
+  const used = await client.query("select pair_code from display_pairs");
+  const taken = new Set(used.rows.map((row) => String(row.pair_code || "").trim()));
+  for (let attempt = 0; attempt < 10000; attempt += 1) {
+    const code = String(crypto.randomInt(0, 10000)).padStart(4, "0");
+    if (!taken.has(code)) return code;
+  }
+  throw new Error("No pair codes left.");
+}
+
+app.post("/api/public/display-pair", async (req, res) => {
+  try {
+    const raw = String(req.body?.pairCode || "").trim();
+    let pairCode = "";
+    if (raw) {
+      pairCode = normalizePairCode(raw);
+      await pool.query(
+        `insert into display_pairs (pair_code)
+         values ($1)
+         on conflict (pair_code) do nothing`,
+        [pairCode],
+      );
+    } else {
+      pairCode = await pickDisplayPairCode();
+      await pool.query(
+        "insert into display_pairs (pair_code) values ($1)",
+        [pairCode],
+      );
+    }
+    const existing = await pool.query(
+      "select pair_code, event_code from display_pairs where pair_code = $1",
+      [pairCode],
+    );
+    const eventCode = String(existing.rows[0]?.event_code || "").trim().toLowerCase();
+    const linked = /^[a-z]{5}$/.test(eventCode) ? eventCode : "";
+    res.json({
+      ok: true,
+      pairCode,
+      eventCode: linked || null,
+      joinCode: linked ? displayJoinCode(linked) : "",
+    });
+  } catch (error) {
+    res.status(400).json({ ok: false, error: error.message });
+  }
+});
+
 app.post("/api/public/display-room", async (req, res) => {
   try {
     const raw = String(req.body?.eventCode || "").trim();
-    if (raw) {
-      const requested = normalizeEventCode(raw);
-      if (!requested || requested === DEFAULT_EVENT_CODE) {
-        res.status(400).json({ ok: false, error: "The public code is 4 digits." });
-        return;
-      }
-      const existing = await pool.query(
-        "select event_code from app_state where event_code = $1",
-        [requested],
-      );
-      if (!existing.rows[0]) {
-        res.status(404).json({
-          ok: false,
-          error: "No game uses that code. Set it on the host first.",
-        });
-        return;
-      }
-      const code = existing.rows[0].event_code;
-      res.json({
-        ok: true,
-        created: false,
-        eventCode: code,
-        joinCode: displayJoinCode(code),
+    if (!raw) {
+      res.status(400).json({ ok: false, error: "This screen is not paired to a game yet." });
+      return;
+    }
+    const requested = normalizeEventCode(raw);
+    if (!requested || requested === DEFAULT_EVENT_CODE) {
+      res.status(400).json({ ok: false, error: "Join code must be exactly 5 letters." });
+      return;
+    }
+    const existing = await pool.query(
+      "select event_code from app_state where event_code = $1",
+      [requested],
+    );
+    if (!existing.rows[0]) {
+      res.status(404).json({
+        ok: false,
+        error: "No game uses that join code. Set it on the host first.",
       });
       return;
     }
-    const code = await pickRandomEventCode(pool);
-    const row = await createEventRow(code);
+    const code = existing.rows[0].event_code;
     res.json({
       ok: true,
-      created: true,
-      eventCode: row.event_code,
-      joinCode: displayJoinCode(row.event_code),
+      created: false,
+      eventCode: code,
+      joinCode: displayJoinCode(code),
     });
   } catch (error) {
     res.status(400).json({ ok: false, error: error.message });
@@ -3987,27 +4031,7 @@ async function handleAdminAction(action, body) {
     } else {
       code = await pickRandomEventCode(pool);
     }
-    let row;
-    try {
-      row = await createEventRow(code);
-    } catch (error) {
-      if (!/already in use/i.test(error.message)) throw error;
-      const existing = await pool.query("select * from app_state where event_code = $1", [code]);
-      row = existing.rows[0];
-      if (!row) throw error;
-    }
-    const from = String(body.handoffFrom || "").trim();
-    if (/^\d{4}$/.test(from) && from !== code) {
-      await pool.query(
-        "update app_state set handoff_join_code = $1 where event_code = $2",
-        [code, from],
-      );
-      await pool.query(
-        "update app_state set handoff_join_code = null where event_code = $1",
-        [code],
-      );
-    }
-    return serializeState(row);
+    return serializeState(await createEventRow(code));
   }
 
   const state = await getState();
@@ -4750,6 +4774,36 @@ app.post("/api/admin/rehearsal/:command", requireAdmin, async (req, res) => {
   }
 });
 
+app.post("/api/admin/pair-display", requireAdmin, async (req, res) => {
+  try {
+    const pairCode = normalizePairCode(req.body?.pairCode);
+    const eventCode = currentEventCode();
+    if (!eventCode || eventCode === DEFAULT_EVENT_CODE) {
+      res.status(400).json({ ok: false, error: "Set a 5-letter join code first." });
+      return;
+    }
+    const updated = await pool.query(
+      `update display_pairs
+       set event_code = $1
+       where pair_code = $2
+       returning pair_code`,
+      [eventCode, pairCode],
+    );
+    if (!updated.rows[0]) {
+      res.status(404).json({ ok: false, error: "No venue screen is showing that pair code." });
+      return;
+    }
+    res.json({
+      ok: true,
+      pairCode,
+      eventCode,
+      joinCode: displayJoinCode(eventCode),
+    });
+  } catch (error) {
+    res.status(400).json({ ok: false, error: error.message });
+  }
+});
+
 app.post("/api/admin/:action", requireAdmin, async (req, res) => {
   try {
     const state = await handleAdminAction(req.params.action, req.body || {});
@@ -5114,7 +5168,7 @@ app.use((req, res, next) => {
     next();
     return;
   }
-  const joinMatch = req.path.match(/^\/join\/(\d{4})$/);
+  const joinMatch = req.path.match(/^\/join\/([a-z]{5})$/i);
   if (joinMatch) {
     res.redirect(302, "/play");
     return;

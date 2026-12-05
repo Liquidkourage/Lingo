@@ -4679,6 +4679,56 @@
       color: rgba(200, 225, 255, 0.88);
     }
 
+    .display-pair {
+      position: absolute;
+      inset: 0;
+      z-index: 70;
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(ellipse 80% 60% at 50% 40%, rgba(0, 40, 100, 0.94) 0%, rgba(0, 8, 22, 0.98) 70%),
+        rgba(0, 4, 12, 0.92);
+    }
+
+    .display-pair[hidden] {
+      display: none !important;
+    }
+
+    .display-pair-card {
+      display: grid;
+      justify-items: center;
+      gap: 18px;
+      padding: 42px 64px 48px;
+      border-radius: 18px;
+      border: 2px solid rgba(255, 210, 60, 0.55);
+      background: linear-gradient(180deg, rgba(0, 28, 68, 0.96) 0%, rgba(0, 10, 32, 0.98) 100%);
+      box-shadow:
+        0 0 48px rgba(0, 130, 255, 0.35),
+        0 0 32px rgba(255, 190, 50, 0.15);
+      text-align: center;
+    }
+
+    .display-pair-kicker {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: rgba(255, 220, 120, 0.92);
+    }
+
+    .display-pair-code {
+      margin: 0;
+      font-size: 140px;
+      font-weight: 900;
+      letter-spacing: 0.18em;
+      line-height: 1;
+      color: #ffe566;
+      text-shadow:
+        0 0 24px rgba(255, 220, 80, 0.85),
+        0 0 48px rgba(255, 170, 30, 0.35);
+    }
+
     .kiosk-hint {
       position: absolute;
       left: 50%;
@@ -5494,6 +5544,13 @@
         />
       </div>
 
+      <div class="display-pair" id="displayPair" hidden>
+        <div class="display-pair-card">
+          <p class="display-pair-kicker">Pair code</p>
+          <p class="display-pair-code" id="displayPairCode">————</p>
+        </div>
+      </div>
+
       <div class="standby-slate" id="standbySlate" hidden aria-live="polite">
         <div class="standby-slate-inner">
           <p class="standby-kicker"><span class="brand-typeo"><span class="brand-typeo-type">TYPE</span><span class="brand-typeo-hyphen">-</span><span class="brand-typeo-o">O</span></span></p>
@@ -5726,6 +5783,8 @@
       lobbyPagerLabel: document.getElementById("lobbyPagerLabel"),
       standbySlate: document.getElementById("standbySlate"),
       standbyMessage: document.getElementById("standbyMessage"),
+      displayPair: document.getElementById("displayPair"),
+      displayPairCode: document.getElementById("displayPairCode"),
       kioskHint: document.getElementById("kioskHint"),
       viewport: document.querySelector(".viewport"),
       wordClue: document.getElementById("wordClue"),
@@ -6018,8 +6077,8 @@
           : null,
         revealedWord: phase === "ended" ? "TYPEO" : "",
         answerRevealed: phase === "ended",
-        eventCode: "4821",
-        joinCode: "4821",
+        eventCode: "crane",
+        joinCode: "CRANE",
         playSiteBaseUrl: "https://lingo.liquidkourage.com/play",
         players: phase === "idle"
           ? buildDemoPlayers(count)
@@ -6641,7 +6700,17 @@
 
     function savedDisplayCode() {
       try {
-        return String(localStorage.getItem("lingo_display_event_code") || "").trim().toLowerCase();
+        const code = String(localStorage.getItem("lingo_display_event_code") || "").trim().toLowerCase();
+        return /^[a-z]{5}$/.test(code) ? code : "";
+      } catch (_error) {
+        return "";
+      }
+    }
+
+    function savedPairCode() {
+      try {
+        const code = String(localStorage.getItem("lingo_display_pair_code") || "").trim();
+        return /^\d{4}$/.test(code) ? code : "";
       } catch (_error) {
         return "";
       }
@@ -6688,12 +6757,68 @@
 
     async function claimDisplayRoom() {
       const saved = savedDisplayCode();
-      try {
-        await requestDisplayRoom(saved ? { eventCode: saved } : {});
-      } catch (error) {
-        if (!saved) throw error;
-        await requestDisplayRoom({});
+      if (!saved) {
+        throw new Error("This screen is not paired to a game yet.");
       }
+      await requestDisplayRoom({ eventCode: saved });
+    }
+
+    let pairPollTimer = null;
+    function stopPairPoll() {
+      if (pairPollTimer) {
+        window.clearInterval(pairPollTimer);
+        pairPollTimer = null;
+      }
+    }
+
+    function showPairCode(pairCode) {
+      setStandby(false);
+      if (els.displayPairCode) els.displayPairCode.textContent = pairCode;
+      if (els.displayPair) els.displayPair.hidden = false;
+    }
+
+    async function refreshDisplayPair() {
+      const saved = savedPairCode();
+      const response = await fetch("/api/public/display-pair", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(saved ? { pairCode: saved } : {}),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.ok) {
+        throw new Error(payload.error || "Could not open a pair code.");
+      }
+      const pairCode = String(payload.pairCode || "").trim();
+      if (/^\d{4}$/.test(pairCode)) {
+        try {
+          localStorage.setItem("lingo_display_pair_code", pairCode);
+        } catch (_error) {
+          // The digits still show for this visit.
+        }
+        showPairCode(pairCode);
+      }
+      const eventCode = String(payload.eventCode || "").trim().toLowerCase();
+      if (!/^[a-z]{5}$/.test(eventCode)) return;
+      stopPairPoll();
+      try {
+        localStorage.removeItem("lingo_display_pair_code");
+      } catch (_error) {
+        // The game code is what this screen keeps.
+      }
+      if (els.displayPair) els.displayPair.hidden = true;
+      await requestDisplayRoom({ eventCode });
+      await fetchPublicState();
+      startDisplayLive();
+    }
+
+    function startPairing() {
+      stopPairPoll();
+      refreshDisplayPair().catch((error) => {
+        setStandby(true, error.message || "Connecting to the game server…");
+      });
+      pairPollTimer = window.setInterval(() => {
+        refreshDisplayPair().catch(() => {});
+      }, 2000);
     }
 
     function lobbyHeaderParts(pageInfo) {
@@ -8637,19 +8762,6 @@
       }
       apiConnected = true;
       setStandby(false);
-      const nextCode = String(payload.state?.handoffJoinCode || "").trim();
-      const currentCode = savedDisplayCode();
-      if (/^\d{4}$/.test(nextCode) && nextCode !== currentCode && !fetchPublicState.switching) {
-        fetchPublicState.switching = true;
-        try {
-          await requestDisplayRoom({ eventCode: nextCode });
-          fetchPublicState.switching = false;
-          await fetchPublicState();
-          return;
-        } catch (_error) {
-          fetchPublicState.switching = false;
-        }
-      }
       renderState(payload.state);
     }
 
@@ -8691,14 +8803,19 @@
 
       setStandby(true, "Loading display…");
       await prepareDisplayShell();
-      setStandby(true, "Connecting to the game server…");
 
-      try {
-        await claimDisplayRoom();
-        await fetchPublicState();
-        startDisplayLive();
-      } catch (error) {
-        setStandby(true, error.message || "Connecting to the game server…");
+      const savedGame = savedDisplayCode();
+      if (savedGame) {
+        setStandby(true, "Connecting to the game server…");
+        try {
+          await claimDisplayRoom();
+          await fetchPublicState();
+          startDisplayLive();
+        } catch (_error) {
+          startPairing();
+        }
+      } else {
+        startPairing();
       }
 
       initKioskMode();

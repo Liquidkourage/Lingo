@@ -266,7 +266,7 @@
       align-items: flex-end;
       gap: 8px;
       flex: 1 1 280px;
-      max-width: 520px;
+      max-width: 780px;
       justify-content: flex-end;
     }
 
@@ -1600,18 +1600,22 @@
         <div class="host-connect">
           <div class="field">
             <label for="eventCodeInput">Join code</label>
-            <input id="eventCodeInput" type="text" inputmode="numeric" maxlength="4" autocomplete="off" spellcheck="false" placeholder="4 digits on the venue screen" />
+            <input id="eventCodeInput" type="text" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="5 letters for players" />
+          </div>
+          <div class="field">
+            <label for="pairCodeInput">Pair code</label>
+            <input id="pairCodeInput" type="text" inputmode="numeric" maxlength="4" autocomplete="off" spellcheck="false" placeholder="4 digits on the screen" />
           </div>
           <div class="field">
             <label for="adminKey">Admin key</label>
             <input id="adminKey" type="password" autocomplete="current-password" placeholder="LINGO_ADMIN_KEY" />
           </div>
           <div class="host-connect-actions">
-            <button id="createEventBtn" class="secondary" type="button">Set join code</button>
-            <button id="connectBtn" class="good" type="button">Pair</button>
+            <button id="createEventBtn" class="secondary" type="button">Set code</button>
+            <button id="connectBtn" class="good" type="button">Pair screen</button>
             <button id="refreshBtn" class="secondary" type="button">Refresh</button>
           </div>
-          <p class="host-pair-hint">Set join code is the number players type.<br>Pair with the screen first so it can show that number.</p>
+          <p class="host-pair-hint">Set code is the 5-letter word players type.<br>Pair screen uses the 4 digits on the venue screen.</p>
           <div id="connectStatus" class="status"></div>
         </div>
       </div>
@@ -1740,7 +1744,7 @@
                 </tr>
               </thead>
               <tbody id="playerRosterBody">
-                <tr><td colspan="6" class="muted">Pair to load players.</td></tr>
+                <tr><td colspan="6" class="muted">Set a join code to load players.</td></tr>
               </tbody>
             </table>
           </div>
@@ -1768,7 +1772,7 @@
         <div class="word-round-setup">
           <div class="word-bank-panel">
             <p class="word-set-heading">Word bank</p>
-            <div class="word-pool-meta" id="wordPoolMeta">Pair to load suggestions.</div>
+            <div class="word-pool-meta" id="wordPoolMeta">Set a join code to load suggestions.</div>
             <ul id="wordSuggestionList" class="word-suggestion-list" aria-label="Word bank"></ul>
             <div class="row" style="margin-top:0.65rem;">
               <button id="refreshWordPoolBtn" class="secondary" type="button">Refresh bank</button>
@@ -1966,6 +1970,7 @@
       phaseBadge: document.getElementById('phaseBadge'),
       adminKey: document.getElementById('adminKey'),
       eventCodeInput: document.getElementById('eventCodeInput'),
+      pairCodeInput: document.getElementById('pairCodeInput'),
       createEventBtn: document.getElementById('createEventBtn'),
       hostLinks: document.getElementById('hostLinks'),
       connectBtn: document.getElementById('connectBtn'),
@@ -2189,13 +2194,13 @@
 
     function isValidJoinCode(code) {
       const normalized = String(code || '').trim().toLowerCase();
-      return normalized === 'default' || /^\d{4}$/.test(normalized);
+      return normalized === 'default' || /^[a-z]{5}$/.test(normalized);
     }
 
     function normalizeHostJoinCode(code) {
       const normalized = String(code || '').trim().toLowerCase();
       if (normalized === 'default') return 'default';
-      if (/^\d{4}$/.test(normalized)) return normalized;
+      if (/^[a-z]{5}$/.test(normalized)) return normalized;
       return 'default';
     }
 
@@ -2364,14 +2369,11 @@
     async function createChosenEvent(code) {
       const chosen = normalizeHostJoinCode(code || typedJoinCode());
       if (!chosen || chosen === 'default' || !isValidJoinCode(chosen)) {
-        throw new Error('Type a 4-digit join code.');
+        throw new Error('Type a 5-letter join code.');
       }
-      const previous = /^\d{4}$/.test(String(currentState?.eventCode || ''))
-        ? String(currentState.eventCode)
-        : '';
       const response = await adminFetch('/api/admin/create-event', {
         method: 'POST',
-        body: JSON.stringify({ eventCode: chosen, handoffFrom: previous }),
+        body: JSON.stringify({ eventCode: chosen }),
         eventCode: 'default',
       });
       const payload = await response.json();
@@ -2381,20 +2383,15 @@
           applyHostEventCode(chosen);
           await loadState(true);
           await loadPlayers(true);
-          return { ...(currentState || {}), alreadyOpen: true, eventCode: chosen, joinCode: chosen, handoffFrom: previous };
+          return { ...(currentState || {}), alreadyOpen: true, eventCode: chosen, joinCode: chosen.toUpperCase() };
         }
         throw new Error(message);
       }
       applyHostEventCode(payload.state.eventCode);
-      try {
-        localStorage.setItem('lingo_display_event_code', payload.state.eventCode);
-      } catch (_error) {
-        // The host still has the code. The venue screen keeps the code it already shows.
-      }
       currentState = payload.state;
       renderState();
       await loadPlayers(true);
-      return { ...payload.state, handoffFrom: previous };
+      return payload.state;
     }
 
     async function loadState(showStatus = false) {
@@ -3546,19 +3543,31 @@
           return;
         }
         setStoredKey(key);
-        const typed = typedJoinCode();
-        if (!typed || !isValidJoinCode(typed)) {
-          setStatus(els.connectStatus, 'Enter the 4-digit code from the venue screen.', 'error');
+        const digits = String(els.pairCodeInput?.value || '').replace(/\D/g, '').slice(0, 4);
+        if (!/^\d{4}$/.test(digits)) {
+          setStatus(els.connectStatus, 'Enter the 4-digit pair code from the venue screen.', 'error');
           return;
         }
-        applyHostEventCode(typed);
-        await loadState(true);
-        await loadPlayers();
-        if (pollHandle) window.clearInterval(pollHandle);
-        scheduleHostPolling();
-        scheduleHostTick();
+        const joinCode = hostEventCode();
+        if (!joinCode || joinCode === 'default' || !isValidJoinCode(joinCode)) {
+          setStatus(els.connectStatus, 'Set a 5-letter join code first.', 'error');
+          return;
+        }
+        const response = await adminFetch('/api/admin/pair-display', {
+          method: 'POST',
+          body: JSON.stringify({ pairCode: digits }),
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || !payload.ok) {
+          throw new Error(payload.error || 'Could not pair that screen.');
+        }
+        setStatus(
+          els.connectStatus,
+          `Venue screen paired. Players join with ${joinCode.toUpperCase()}.`,
+          'success',
+        );
       } catch (error) {
-        setStatus(els.connectStatus, error.message || 'Could not pair.', 'error');
+        setStatus(els.connectStatus, error.message || 'Could not pair that screen.', 'error');
       }
     });
 
@@ -3571,14 +3580,10 @@
         }
         setStoredKey(key);
         const state = await createChosenEvent();
-        const joinCode = String(state.joinCode || state.eventCode || '');
-        const previous = String(state.handoffFrom || '');
-        const screenWillSwitch = /^\d{4}$/.test(previous) && previous !== joinCode;
+        const joinCode = String(state.joinCode || state.eventCode || '').toUpperCase();
         setStatus(
           els.connectStatus,
-          screenWillSwitch
-            ? `${joinCode} is the join code. The venue screen switches to it. Players type ${joinCode}.`
-            : `${joinCode} is the join code. Pair with the venue screen so it shows this number. Players type ${joinCode}.`,
+          `${joinCode} is the join code players type.`,
           'success',
         );
         if (pollHandle) window.clearInterval(pollHandle);
@@ -3878,7 +3883,11 @@
 
     els.eventCodeInput?.addEventListener('input', () => {
       if (!els.eventCodeInput) return;
-      els.eventCodeInput.value = els.eventCodeInput.value.replace(/\D/g, '').slice(0, 4);
+      els.eventCodeInput.value = els.eventCodeInput.value.replace(/[^a-z]/gi, '').slice(0, 5).toUpperCase();
+    });
+    els.pairCodeInput?.addEventListener('input', () => {
+      if (!els.pairCodeInput) return;
+      els.pairCodeInput.value = els.pairCodeInput.value.replace(/\D/g, '').slice(0, 4);
     });
 
     wireHostModals();

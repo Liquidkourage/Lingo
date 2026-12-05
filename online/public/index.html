@@ -1951,12 +1951,12 @@
           id="joinCodeInput"
           name="venue-screen-join-code"
           type="text"
-          maxlength="4"
-          autocapitalize="off"
+          maxlength="5"
+          autocapitalize="characters"
           autocomplete="one-time-code"
           spellcheck="false"
-          placeholder="4 digits"
-          inputmode="numeric"
+          placeholder="5 letters"
+          inputmode="text"
           enterkeyhint="done"
           data-lpignore="true"
           data-1p-ignore="true"
@@ -2005,7 +2005,7 @@
               <div class="auth-actions">
                 <button id="loginBtn" class="good" type="submit">Log in &amp; join</button>
               </div>
-              <p class="auth-hint">Enter the 4-digit code above, then log in. Older accounts can still use their username.</p>
+              <p class="auth-hint">Enter the join code above, then log in. Older accounts can still use their username.</p>
               <details class="auth-recovery">
                 <summary>Forgot password?</summary>
                 <div class="auth-field">
@@ -3086,7 +3086,7 @@
     async function joinAfterSignIn(prefixMessage) {
       const joinCode = activeJoinCode();
       if (!joinCode) {
-        setMessage(`${prefixMessage} Enter the 4-digit code from the venue screen, then tap Join game.`, 'error');
+        setMessage(`${prefixMessage} Enter the 5-letter code from the venue screen, then tap Join game.`, 'error');
         els.joinCodeInput?.focus();
         return;
       }
@@ -3168,7 +3168,7 @@
       if (event) event.preventDefault();
       const joinCode = activeJoinCode();
       if (!joinCode) {
-        setMessage('Enter the 4-digit code from the venue screen.', 'error');
+        setMessage('Enter the 5-letter code from the venue screen.', 'error');
         els.joinCodeInput?.focus();
         return;
       }
@@ -4704,7 +4704,7 @@
 
       const joinCode = activeJoinCode();
       if (!joinCode) {
-        setMessage('Enter the 4-digit code from the venue screen.', 'error');
+        setMessage('Enter the 5-letter code from the venue screen.', 'error');
         els.joinCodeInput?.focus();
         return;
       }
@@ -5123,17 +5123,16 @@
     });
     els.joinCodeInput?.addEventListener('input', () => {
       if (!els.joinCodeInput) return;
-      const raw = els.joinCodeInput.value;
-      const digits = raw.replace(/\D/g, '');
-      // Password managers dump a username or a long number here. Either one
-      // would invent a public code, so reject the dump instead.
-      if (/[a-z]/i.test(raw) || digits.length > 4) {
+      const rawLetters = els.joinCodeInput.value.replace(/[^a-z]/gi, '');
+      // Password managers often dump a full username here; truncating that to 5
+      // letters invents a fake venue code. Reject the dump instead.
+      if (rawLetters.length > 5) {
         els.joinCodeInput.value = '';
-        setMessage('That looked like a login autofill — type the 4-digit code from the venue screen.', 'error');
+        setMessage('That looked like a login autofill — type the 5-letter code from the venue screen.', 'error');
         adoptJoinCodeFromField().catch(() => {});
         return;
       }
-      els.joinCodeInput.value = digits;
+      els.joinCodeInput.value = rawLetters.slice(0, 5).toUpperCase();
       adoptJoinCodeFromField().catch(() => {});
     });
 
