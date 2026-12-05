@@ -12,7 +12,7 @@
   <link rel="preload" as="image" href="/assets/willo/walk-loop-atlas.png?v=1" />
   <link rel="preload" as="image" href="/assets/willo/golden-ball.png?v=1" />
   <link rel="stylesheet" href="/typeo-brand.css" />
-  <link rel="stylesheet" href="/show-features.css?v=11" />
+  <link rel="stylesheet" href="/show-features.css?v=12" />
   <style>
     * { box-sizing: border-box; }
 
@@ -6576,7 +6576,7 @@
     </div>
   </div>
 
-  <script src="/show-features.js?v=15"></script>
+  <script src="/show-features.js?v=16"></script>
   <script src="/typeo-brand.js"></script>
   <script src="/event-code.js"></script>
   <script>
@@ -6770,6 +6770,8 @@
     const LINGO_VILLAIN_ALIASES = new Set(["lee"]);
     const LINGO_VILLAIN_DISPLAY = "Lee";
     let lastAwardAllBallsSeq = null;
+    let communismScoreHold = null;
+    let communismScoreGeneration = 0;
     const DEMO_BALL_TOTALS = [18, 12, 99, 6, 30, 9, 15, 21, 14, 27, 11, 19, 8, 22, 16, 13, 25, 10, 20, 7];
     const DEMO_PLAYER_NAMES = [
       "The Emperor's New Clone", "alex", "Lady of the Night", "kayla",
@@ -7225,10 +7227,50 @@
       }
       lastAwardAllBallsSeq = seq;
       const ballsEach = Math.max(1, Math.min(5, Math.round(Number(state.awardAllBallsCount) || 1)));
-      TypeoShow.triggerBallsplosion(els.ballsplosionOverlay, 16, ballsEach);
-      const players = Array.isArray(state.players) ? state.players : [];
-      if (players.length) {
-        patchPlayerBoardBalls(players, state.phase || "idle");
+      const generation = ++communismScoreGeneration;
+      communismScoreHold = {
+        each: ballsEach,
+        landed: new Map(),
+        generation,
+      };
+      TypeoShow.triggerBallsplosion(els.ballsplosionOverlay, 16, ballsEach, {
+        onLand: creditCommunismDrop,
+        onDone: () => releaseCommunismScores(generation),
+      });
+    }
+
+    function creditCommunismDrop(card) {
+      if (!card) return;
+      const el = card.querySelector(".player-balls");
+      if (!el) return;
+      let next = null;
+      if (communismScoreHold && card.dataset.playerKey) {
+        const key = card.dataset.playerKey;
+        const landed = Math.min(
+          communismScoreHold.each,
+          (communismScoreHold.landed.get(key) || 0) + 1,
+        );
+        communismScoreHold.landed.set(key, landed);
+        const player = (Array.isArray(currentState?.players) ? currentState.players : []).find(
+          (entry) => playerBoardPlayerKey(entry) === key,
+        );
+        if (player) next = displayPlayerBallsPublic(player);
+      }
+      if (next == null) {
+        const face = el.querySelector(".player-balls-n");
+        next = (Number(face ? face.textContent : el.textContent) || 0) + 1;
+      }
+      setPlayerBallsFace(el, next);
+      el.classList.remove("is-score-pop");
+      void el.offsetWidth;
+      el.classList.add("is-score-pop");
+    }
+
+    function releaseCommunismScores(generation) {
+      if (!communismScoreHold || communismScoreHold.generation !== generation) return;
+      communismScoreHold = null;
+      if (currentState && Array.isArray(currentState.players)) {
+        patchPlayerBoardBalls(currentState.players, currentState.phase || "idle");
       }
     }
 
@@ -8927,7 +8969,11 @@
     }
 
     function displayPlayerBallsPublic(player) {
-      return Math.max(0, Number(player?.balls || 0));
+      const raw = Math.max(0, Number(player?.balls || 0));
+      if (!communismScoreHold) return raw;
+      const landed = communismScoreHold.landed.get(playerBoardPlayerKey(player)) || 0;
+      const pending = Math.max(0, communismScoreHold.each - landed);
+      return Math.max(0, raw - pending);
     }
 
     function syncDisplayBallSnapshot(state, previousPhase) {

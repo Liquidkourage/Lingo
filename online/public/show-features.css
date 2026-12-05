@@ -353,6 +353,16 @@
   outline-offset: -3px;
 }
 
+.player-balls.is-score-pop {
+  animation: communism-score-pop 280ms ease;
+}
+
+@keyframes communism-score-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+
 .chase-land {
   position: absolute;
   z-index: 3;

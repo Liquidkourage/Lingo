@@ -229,12 +229,22 @@
       const point = stagePoint(card, stage);
       const top = (rect.top - stageRect.top) / sy;
       const height = rect.height / sy;
+      const chip = card.querySelector(".player-balls");
+      const chipBox = chip ? chip.getBoundingClientRect() : null;
+      let landX = point.x;
+      let landY = top + height * 0.7;
+      if (chipBox && chipBox.width > 4 && chipBox.height > 4) {
+        const chipPoint = stagePoint(chip, stage);
+        landX = chipPoint.x;
+        landY = chipPoint.y;
+      }
       return {
         card,
         x: clampStage(48, 1872, point.x),
-        y: clampStage(120, 1040, point.y),
+        y: clampStage(120, 1040, landY),
         top: clampStage(80, 1000, top),
-        landY: clampStage(140, 1040, top + height * 0.7),
+        landX: clampStage(24, 1896, landX),
+        landY: clampStage(40, 1060, landY),
       };
     });
     if (!spots.length) {
@@ -253,9 +263,11 @@
     return spots;
   }
 
-  function triggerBallsplosion(container, count, ballsEach) {
+  function triggerBallsplosion(container, count, ballsEach, hooks) {
     if (!container) return;
     const giftCount = Math.max(1, Math.min(5, Math.round(Number(ballsEach) || 1)));
+    const onLand = hooks && typeof hooks.onLand === "function" ? hooks.onLand : null;
+    const onDone = hooks && typeof hooks.onDone === "function" ? hooks.onDone : null;
     if (typeof container._communismClear === "function") {
       container._communismClear();
     }
@@ -368,52 +380,78 @@
       return el;
     }
 
-    function placeBall(ball, y) {
-      ball.el.style.transform = `translate3d(${ball.x - BALL_DRAW_W / 2}px, ${y - BALL_DRAW_H / 2}px, 0)`;
-    }
-
-    function giftOffset(slot) {
-      if (giftCount <= 1) return 0;
-      const gap = Math.min(18, 72 / (giftCount - 1));
-      return (slot - (giftCount - 1) / 2) * gap;
+    function placeBall(ball, x, y) {
+      if (!ball.el) return;
+      ball.el.style.transform = `translate3d(${x - BALL_DRAW_W / 2}px, ${y - BALL_DRAW_H / 2}px, 0)`;
     }
 
     function spawnBall(spot) {
       const el = makeBall();
       container.appendChild(el);
       const mouthY = footY - WILLO_FOOT_Y + WILLO_MOUTH_Y;
+      const startX = footX - WILLO_FOOT_X + WILLO_MOUTH_X;
+      const landX = Number.isFinite(spot.landX) ? spot.landX : spot.x;
+      const landY = spot.landY || spot.y;
       const ball = {
         el,
-        x: footX - WILLO_FOOT_X + WILLO_MOUTH_X + giftOffset(spot.giftIndex || 0),
+        x: startX,
+        prevX: startX,
+        startX,
+        landX,
         mouthY,
         y: mouthY,
         prevY: mouthY,
         age: 0,
-        landY: spot.landY || spot.y,
+        landY,
         landed: false,
         card: spot.card,
       };
       loose.push(ball);
-      placeBall(ball, mouthY);
+      placeBall(ball, startX, mouthY);
+    }
+
+    function bumpChip(card) {
+      if (!card) return;
+      const el = card.querySelector(".player-balls");
+      if (!el) return;
+      const face = el.querySelector(".player-balls-n");
+      const current = Number(face ? face.textContent : el.textContent) || 0;
+      const next = current + 1;
+      if (face) face.textContent = String(next);
+      else el.textContent = String(next);
+      el.setAttribute("aria-label", `${next} ball${next === 1 ? "" : "s"}`);
+      el.classList.remove("is-score-pop");
+      void el.offsetWidth;
+      el.classList.add("is-score-pop");
+    }
+
+    function absorbBall(ball) {
+      ball.y = ball.landY;
+      ball.prevY = ball.landY;
+      ball.x = ball.landX;
+      ball.prevX = ball.landX;
+      ball.landed = true;
+      if (ball.el) {
+        ball.el.remove();
+        ball.el = null;
+      }
+      if (onLand) onLand(ball.card);
+      else bumpChip(ball.card);
     }
 
     function stepBalls() {
       loose.forEach((ball) => {
         if (ball.landed) return;
         ball.prevY = ball.y;
+        ball.prevX = ball.x;
         ball.age += DOGGO_SIM_MS;
         const t = ball.age / 1000;
         const next = ball.mouthY + 0.5 * WILLO_GRAVITY * t * t;
-        if (next >= ball.landY) {
-          ball.y = ball.landY;
-          ball.prevY = ball.landY;
-          ball.landed = true;
-          const ring = document.createElement("span");
-          ring.className = "chase-land";
-          ring.style.left = `${ball.x}px`;
-          ring.style.top = `${ball.y}px`;
-          container.appendChild(ring);
-          if (ball.card) ball.card.classList.add("is-ball-catch");
+        const span = ball.landY - ball.mouthY;
+        const progress = span > 1 ? Math.min(1, (Math.max(ball.mouthY, next) - ball.mouthY) / span) : 1;
+        ball.x = ball.startX + (ball.landX - ball.startX) * progress;
+        if (span <= 1 || next >= ball.landY) {
+          absorbBall(ball);
         } else {
           ball.y = next;
         }
@@ -425,12 +463,10 @@
       finished = true;
       if (frame) window.cancelAnimationFrame(frame);
       window.clearTimeout(safety);
-      loose.forEach((ball) => {
-        if (ball.card) ball.card.classList.remove("is-ball-catch");
-      });
       container.classList.remove("is-active", "is-reduced", "is-chasing");
       container.replaceChildren();
       container._communismClear = null;
+      if (onDone) onDone();
     }
 
     function showReduced() {
@@ -441,19 +477,8 @@
       placeActor(footX);
       targets.forEach((spot) => {
         for (let slot = 0; slot < giftCount; slot += 1) {
-          const el = makeBall();
-          container.appendChild(el);
-          const ball = {
-            el,
-            x: spot.x + giftOffset(slot),
-            y: spot.landY || spot.y,
-            prevY: spot.landY || spot.y,
-            landed: true,
-            card: spot.card,
-          };
-          if (spot.card) spot.card.classList.add("is-ball-catch");
-          loose.push(ball);
-          placeBall(ball, ball.y);
+          if (onLand) onLand(spot.card);
+          else bumpChip(spot.card);
         }
       });
     }
@@ -524,8 +549,10 @@
       paintSprite();
       placeActor(prevFootX + (footX - prevFootX) * alpha);
       loose.forEach((ball) => {
-        const y = ball.landed ? ball.y : ball.prevY + (ball.y - ball.prevY) * alpha;
-        placeBall(ball, y);
+        if (!ball.el) return;
+        const y = ball.prevY + (ball.y - ball.prevY) * alpha;
+        const x = ball.prevX + (ball.x - ball.prevX) * alpha;
+        placeBall(ball, x, y);
       });
     }
 
