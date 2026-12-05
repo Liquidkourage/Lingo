@@ -686,7 +686,7 @@
     function showReduced() {
       if (targets[0]) footX = releaseFootX(targets[0]);
       prevFootX = footX;
-      showDog(doggoReel.hugHold.length ? "hugHold" : "carry", 0);
+      showDog(doggoReel.hugOpen.length ? "hugOpen" : "hugHold", 0);
       paintSprite();
       placeActor(footX);
       targets.forEach((spot) => {
@@ -722,13 +722,14 @@
       mode = "drop";
       released = false;
       modeSteps = 0;
-      if (!doggoReel.hugHold.length) {
+      if (!doggoReel.hugOpen.length && !doggoReel.hugHold.length) {
         dropPhase = "plain";
         return;
       }
       dropPhase = "rise";
       const stand = doggoReel.hugOpen.length ? "hugOpen" : "hugHold";
-      startBlend(dogWhich, dogIndex, stand, 0, TWEEN_RISE_STEPS, "rise");
+      const fromWhich = doggoReel.walk.length ? "walk" : dogWhich;
+      startBlend(fromWhich, dogIndex, stand, 0, TWEEN_RISE_STEPS, "rise");
       offerBall(walkMouthPoint(), hugPawPoint());
     }
 
@@ -739,10 +740,10 @@
     }
 
     function beginSit() {
-      const which = nextDrop >= targets.length ? "walk" : "carry";
-      pendingMode = which === "walk" ? "empty" : "carry";
+      pendingMode = nextDrop >= targets.length ? "empty" : "carry";
       dropPhase = "sit";
-      startBlend(dogWhich, dogIndex, which, which === "carry" ? walkFrame() : walkFrame(), TWEEN_SIT_STEPS, "sit");
+      const down = doggoReel.walk.length ? "walk" : "carry";
+      startBlend(dogWhich, dogIndex, down, walkFrame(), TWEEN_SIT_STEPS, "sit");
     }
 
     function finishGift() {
