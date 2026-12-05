@@ -8637,6 +8637,19 @@
       }
       apiConnected = true;
       setStandby(false);
+      const nextCode = String(payload.state?.handoffJoinCode || "").trim();
+      const currentCode = savedDisplayCode();
+      if (/^\d{4}$/.test(nextCode) && nextCode !== currentCode && !fetchPublicState.switching) {
+        fetchPublicState.switching = true;
+        try {
+          await requestDisplayRoom({ eventCode: nextCode });
+          fetchPublicState.switching = false;
+          await fetchPublicState();
+          return;
+        } catch (_error) {
+          fetchPublicState.switching = false;
+        }
+      }
       renderState(payload.state);
     }
 

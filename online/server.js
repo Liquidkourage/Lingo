@@ -2670,6 +2670,9 @@ function serializeState(row) {
       : null,
     allSubmittedGraceSeconds: ALL_SUBMITTED_GRACE_SECONDS,
     rejectIllegalWords: Boolean(row.reject_illegal_words),
+    handoffJoinCode: /^\d{4}$/.test(String(row.handoff_join_code || "").trim())
+      ? String(row.handoff_join_code).trim()
+      : "",
     phaseEndsAtIso: phaseEndsAtIsoForState(row),
     serverNowIso: nowIso(),
     ...timerRemainingForState(row),
@@ -3984,7 +3987,27 @@ async function handleAdminAction(action, body) {
     } else {
       code = await pickRandomEventCode(pool);
     }
-    return serializeState(await createEventRow(code));
+    let row;
+    try {
+      row = await createEventRow(code);
+    } catch (error) {
+      if (!/already in use/i.test(error.message)) throw error;
+      const existing = await pool.query("select * from app_state where event_code = $1", [code]);
+      row = existing.rows[0];
+      if (!row) throw error;
+    }
+    const from = String(body.handoffFrom || "").trim();
+    if (/^\d{4}$/.test(from) && from !== code) {
+      await pool.query(
+        "update app_state set handoff_join_code = $1 where event_code = $2",
+        [code, from],
+      );
+      await pool.query(
+        "update app_state set handoff_join_code = null where event_code = $1",
+        [code],
+      );
+    }
+    return serializeState(row);
   }
 
   const state = await getState();

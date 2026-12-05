@@ -1607,11 +1607,11 @@
             <input id="adminKey" type="password" autocomplete="current-password" placeholder="LINGO_ADMIN_KEY" />
           </div>
           <div class="host-connect-actions">
-            <button id="createEventBtn" class="secondary" type="button">Set code</button>
+            <button id="createEventBtn" class="secondary" type="button">Set join code</button>
             <button id="connectBtn" class="good" type="button">Pair</button>
             <button id="refreshBtn" class="secondary" type="button">Refresh</button>
           </div>
-          <p class="host-pair-hint">The venue screen is view only. Type the code it shows, then press Pair.</p>
+          <p class="host-pair-hint">Set join code is the number players type.<br>Pair with the screen first so it can show that number.</p>
           <div id="connectStatus" class="status"></div>
         </div>
       </div>
@@ -2364,11 +2364,14 @@
     async function createChosenEvent(code) {
       const chosen = normalizeHostJoinCode(code || typedJoinCode());
       if (!chosen || chosen === 'default' || !isValidJoinCode(chosen)) {
-        throw new Error('Type a 4-digit code.');
+        throw new Error('Type a 4-digit join code.');
       }
+      const previous = /^\d{4}$/.test(String(currentState?.eventCode || ''))
+        ? String(currentState.eventCode)
+        : '';
       const response = await adminFetch('/api/admin/create-event', {
         method: 'POST',
-        body: JSON.stringify({ eventCode: chosen }),
+        body: JSON.stringify({ eventCode: chosen, handoffFrom: previous }),
         eventCode: 'default',
       });
       const payload = await response.json();
@@ -2378,7 +2381,7 @@
           applyHostEventCode(chosen);
           await loadState(true);
           await loadPlayers(true);
-          return { ...(currentState || {}), alreadyOpen: true, eventCode: chosen, joinCode: chosen.toUpperCase() };
+          return { ...(currentState || {}), alreadyOpen: true, eventCode: chosen, joinCode: chosen, handoffFrom: previous };
         }
         throw new Error(message);
       }
@@ -2391,7 +2394,7 @@
       currentState = payload.state;
       renderState();
       await loadPlayers(true);
-      return payload.state;
+      return { ...payload.state, handoffFrom: previous };
     }
 
     async function loadState(showStatus = false) {
@@ -3568,10 +3571,14 @@
         }
         setStoredKey(key);
         const state = await createChosenEvent();
-        const joinCode = String(state.joinCode || state.eventCode || '').toUpperCase();
+        const joinCode = String(state.joinCode || state.eventCode || '');
+        const previous = String(state.handoffFrom || '');
+        const screenWillSwitch = /^\d{4}$/.test(previous) && previous !== joinCode;
         setStatus(
           els.connectStatus,
-          `Paired with ${joinCode}.`,
+          screenWillSwitch
+            ? `${joinCode} is the join code. The venue screen switches to it. Players type ${joinCode}.`
+            : `${joinCode} is the join code. Pair with the venue screen so it shows this number. Players type ${joinCode}.`,
           'success',
         );
         if (pollHandle) window.clearInterval(pollHandle);
