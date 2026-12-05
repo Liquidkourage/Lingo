@@ -5491,17 +5491,26 @@
 
     .stage[data-phase="idle"] .player-card[data-phone="true"] .phone-screen {
       inset: calc(var(--phone-btn) + 2.8%) 6.4% calc(var(--phone-btn) + 2.8%) 8.6%;
-      grid-template-rows: minmax(0, 1fr);
-      align-content: center;
+      grid-template-rows: minmax(0, 1fr) auto;
+      align-content: stretch;
       justify-items: stretch;
-      padding: 8% 7% 8% 6%;
+      padding: 8% 7% 5% 6%;
       border-radius: 4.8% / 9.6%;
       background: #10141c;
+    }
+
+    .stage[data-phase="idle"] .player-card[data-phone="true"][data-monarch="true"] .phone-screen {
+      padding-top: 40cqh;
+    }
+
+    .stage[data-phase="idle"] .player-card[data-phone="true"][data-lingo-ambassador="true"] .phone-screen {
+      padding-top: 22cqh;
     }
 
     .stage[data-phase="idle"] .player-card[data-phone="true"] .player-name {
       position: relative;
       z-index: 2;
+      grid-row: 1;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -5536,23 +5545,58 @@
     }
 
     .stage[data-phase="idle"] .player-card[data-phone="true"] .player-ambassador-badge {
-      top: 9%;
+      top: 6%;
       right: auto;
-      left: 16%;
-      width: clamp(12px, 14cqh, 20px);
-      height: clamp(12px, 14cqh, 20px);
+      left: 10%;
+      width: clamp(28px, 30cqh, 52px);
+      height: clamp(28px, 30cqh, 52px);
       z-index: 5;
     }
 
     .stage[data-phase="idle"] .player-card[data-phone="true"] .player-crown {
-      top: 1%;
+      top: 2%;
       left: 50%;
       right: auto;
-      width: clamp(16px, 18cqh, 30px);
-      height: clamp(16px, 18cqh, 30px);
+      width: clamp(36px, 40cqh, 68px);
+      height: clamp(36px, 40cqh, 68px);
       translate: -50% 0;
       z-index: 6;
       filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 8px rgba(255, 204, 0, 0.55));
+    }
+
+    .stage[data-phase="idle"] .phone-cipher {
+      grid-row: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.22em;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      color: #6dff9a;
+      font-family: "Courier New", ui-monospace, monospace;
+      font-size: clamp(11px, 13cqh, 20px);
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: 0;
+      text-shadow: 0 0 8px rgba(40, 255, 150, 0.8);
+      pointer-events: none;
+    }
+
+    .stage[data-phase="idle"] .phone-cipher-cell {
+      display: grid;
+      place-items: center;
+      width: 1.15em;
+      height: 1.28em;
+      border: 1px solid rgba(90, 255, 160, 0.4);
+      background: rgba(0, 28, 14, 0.72);
+      box-shadow: inset 0 0 6px rgba(40, 255, 140, 0.28);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .stage[data-phase="idle"] .phone-cipher {
+        text-shadow: none;
+      }
     }
 
     .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-crown,
@@ -8838,6 +8882,64 @@
       } else {
         body.querySelector(".phone-slots")?.remove();
       }
+
+      if (card.dataset.phone === "true" && phase === "idle") {
+        ensurePhoneCipher(body);
+        startPhoneCipherCycle();
+      } else {
+        body.querySelector(".phone-cipher")?.remove();
+      }
+    }
+
+    const PHONE_CIPHER_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&*";
+    let phoneCipherTimer = null;
+
+    function cipherGlyph() {
+      return PHONE_CIPHER_CHARS[Math.floor(Math.random() * PHONE_CIPHER_CHARS.length)];
+    }
+
+    function ensurePhoneCipher(body) {
+      let row = body.querySelector(".phone-cipher");
+      if (!row) {
+        row = document.createElement("div");
+        row.className = "phone-cipher";
+        row.setAttribute("aria-hidden", "true");
+        for (let index = 0; index < 5; index += 1) {
+          const cell = document.createElement("span");
+          cell.className = "phone-cipher-cell";
+          cell.textContent = cipherGlyph();
+          row.appendChild(cell);
+        }
+        body.appendChild(row);
+      }
+      return row;
+    }
+
+    function tickPhoneCiphers() {
+      const cells = document.querySelectorAll('.stage[data-phase="idle"] .phone-cipher-cell');
+      if (!cells.length) {
+        stopPhoneCipherCycle();
+        return;
+      }
+      cells.forEach((cell) => {
+        if (Math.random() < 0.62) {
+          cell.textContent = cipherGlyph();
+        }
+      });
+    }
+
+    function startPhoneCipherCycle() {
+      if (phoneCipherTimer) return;
+      const reduced = typeof window.matchMedia === "function"
+        && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduced) return;
+      phoneCipherTimer = window.setInterval(tickPhoneCiphers, 90);
+    }
+
+    function stopPhoneCipherCycle() {
+      if (!phoneCipherTimer) return;
+      window.clearInterval(phoneCipherTimer);
+      phoneCipherTimer = null;
     }
 
     function createPlayerCard(player, index, phase, state, options, newArrivals) {
@@ -9384,6 +9486,7 @@
 
       if (phase !== "idle") {
         stopLobbyRotation();
+        stopPhoneCipherCycle();
         knownLobbyPlayerIds = null;
         delete els.stage.dataset.lobbySize;
         delete els.stage.dataset.lobbyDensity;
