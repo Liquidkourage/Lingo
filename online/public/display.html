@@ -563,16 +563,22 @@
         0 0 24px rgba(255, 180, 0, 0.35) !important;
     }
 
-    .player-card[data-lingo-ambassador="true"] .player-name {
-      color: var(--show-white) !important;
-      text-shadow: 0 2px 0 #000, 0 0 12px rgba(255, 255, 255, 0.22);
-    }
-
-    .stage[data-phase="guessing"] .player-card[data-lingo-ambassador="true"][data-status="locked"] .player-name,
-    .stage[data-phase="results"] .player-card[data-lingo-ambassador="true"][data-status="locked"] .player-name,
-    .stage[data-phase="ended"] .player-card[data-lingo-ambassador="true"][data-status="locked"] .player-name {
+    .player-card[data-lingo-ambassador="true"] .player-name,
+    .stage[data-phase="idle"] .player-card[data-lingo-ambassador="true"] .player-name,
+    .stage[data-phase="guessing"] .player-card[data-lingo-ambassador="true"] .player-name,
+    .stage[data-phase="results"] .player-card[data-lingo-ambassador="true"] .player-name,
+    .stage[data-phase="ended"] .player-card[data-lingo-ambassador="true"] .player-name,
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-lingo-ambassador="true"] .player-name,
+    .stage[data-phase="results"] .player-card[data-phone="true"][data-lingo-ambassador="true"] .player-name,
+    .stage[data-phase="ended"] .player-card[data-phone="true"][data-lingo-ambassador="true"] .player-name,
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-lingo-ambassador="true"] .player-name-text,
+    .stage[data-phase="results"] .player-card[data-phone="true"][data-lingo-ambassador="true"] .player-name-text,
+    .stage[data-phase="ended"] .player-card[data-phone="true"][data-lingo-ambassador="true"] .player-name-text {
       color: var(--show-gold-hot) !important;
-      text-shadow: 0 2px 0 #000, 0 0 16px rgba(255, 204, 0, 0.85) !important;
+      text-shadow:
+        0 2px 0 #000,
+        0 0 14px rgba(255, 204, 0, 0.75),
+        0 0 24px rgba(255, 180, 0, 0.35) !important;
     }
 
     .idle-signup-block {
