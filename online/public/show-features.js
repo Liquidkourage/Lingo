@@ -94,7 +94,7 @@
   }
 
   const WILLO_W = 600;
-  const WILLO_H = Math.round(WILLO_W * (578 / 1070));
+  const WILLO_H = Math.round(WILLO_W * (670 / 1238));
   const BALL_SIZE = 46;
 
   function clampStage(min, max, value) {
@@ -192,8 +192,8 @@
     turn.className = "willo-turn";
     const poses = {};
     [
-      ["hop", "/assets/willo-hop.png", "WILLO"],
-      ["drop", "/assets/willo-drop.png", ""],
+      ["hop", "/assets/willo-hop.png?v=5", "WILLO"],
+      ["drop", "/assets/willo-drop.png?v=5", ""],
     ].forEach(([name, src, alt]) => {
       const img = document.createElement("img");
       img.className = "willo-pose";
@@ -260,15 +260,15 @@
     }
 
     function mouthOf(left, top, pose, face) {
-      const localX = pose === "drop" ? 0.84 : 0.9;
-      const localY = pose === "drop" ? 0.64 : 0.4;
+      const localX = pose === "drop" ? 0.91 : 0.89;
+      const localY = pose === "drop" ? 0.56 : 0.36;
       const visualX = face > 0 ? localX : 1 - localX;
       return { x: left + visualX * WILLO_W, y: top + localY * WILLO_H };
     }
 
     function dock(spot, pose, face) {
-      const localX = pose === "drop" ? 0.84 : 0.9;
-      const localY = pose === "drop" ? 0.64 : 0.4;
+      const localX = pose === "drop" ? 0.91 : 0.89;
+      const localY = pose === "drop" ? 0.56 : 0.36;
       const visualX = face > 0 ? localX : 1 - localX;
       return {
         left: spot.x - visualX * WILLO_W,
