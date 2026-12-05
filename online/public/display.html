@@ -6427,7 +6427,7 @@
     const LINGO_AMBASSADOR_DISPLAY = "Jeewee";
     const LINGO_VILLAIN_ALIASES = new Set(["lee"]);
     const LINGO_VILLAIN_DISPLAY = "Lee";
-    let lastAwardAllBallsSeq = 0;
+    let lastAwardAllBallsSeq = null;
     const DEMO_BALL_TOTALS = [18, 12, 99, 6, 30, 9, 15, 21, 14, 27, 11, 19, 8, 22, 16, 13, 25, 10, 20, 7];
     const DEMO_PLAYER_NAMES = [
       "The Emperor's New Clone", "alex", "Lady of the Night", "kayla",
@@ -6801,13 +6801,20 @@
 
     function syncAwardAllBallsFanfare(state) {
       const seq = Number(state.awardAllBallsSeq || 0);
-      if (seq > lastAwardAllBallsSeq) {
+      if (!Number.isFinite(seq)) return;
+      if (lastAwardAllBallsSeq == null) {
         lastAwardAllBallsSeq = seq;
-        TypeoShow.triggerBallsplosion(els.ballsplosionOverlay, 16);
-        const players = Array.isArray(state.players) ? state.players : [];
-        if (players.length) {
-          patchPlayerBoardBalls(players, state.phase || "idle");
-        }
+        return;
+      }
+      if (seq <= lastAwardAllBallsSeq) {
+        lastAwardAllBallsSeq = seq;
+        return;
+      }
+      lastAwardAllBallsSeq = seq;
+      TypeoShow.triggerBallsplosion(els.ballsplosionOverlay, 16);
+      const players = Array.isArray(state.players) ? state.players : [];
+      if (players.length) {
+        patchPlayerBoardBalls(players, state.phase || "idle");
       }
     }
 
