@@ -393,6 +393,38 @@
       margin-left: auto;
     }
 
+    .setting-check {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+      margin-top: 0.9rem;
+      padding: 0.75rem 0.15rem 0.15rem;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .setting-check input {
+      width: 1.35rem;
+      height: 1.35rem;
+      margin-top: 0.15rem;
+      flex: 0 0 auto;
+      accent-color: #ffcc00;
+    }
+
+    .setting-check strong {
+      display: block;
+      font-size: 0.95rem;
+    }
+
+    .setting-check-note {
+      display: block;
+      margin-top: 0.25rem;
+      color: rgba(200, 220, 245, 0.78);
+      font-size: 0.82rem;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+
     .host-tools-bar {
       display: flex;
       flex-wrap: wrap;
@@ -1759,7 +1791,7 @@
         <button class="secondary" type="button" data-close-modal>Close</button>
       </div>
       <div class="host-modal-body">
-        <p class="panel-copy">Timer lengths and ball pot — usually set once before the show.</p>
+        <p class="panel-copy">Timer lengths, the ball pot, and whether a guess has to be a real word.</p>
         <div class="tuning-row" style="padding-top:0;border-top:none;">
           <div class="field">
             <label for="guessSecondsInput">Guess (sec)</label>
@@ -1779,6 +1811,13 @@
             <button id="setBallsBtn" class="secondary" type="button">Apply balls</button>
           </div>
         </div>
+        <label class="setting-check">
+          <input id="rejectIllegalWordsInput" type="checkbox" />
+          <span>
+            <strong>Don't accept illegal words</strong>
+            <span class="setting-check-note">A guess that isn't in the dictionary will not lock in. The player's phone tells them to change it. Leave this off and those guesses still count as "Not a word."</span>
+          </span>
+        </label>
       </div>
     </div>
   </div>
@@ -1946,6 +1985,7 @@
       toggleDoubleBtn: document.getElementById('toggleDoubleBtn'),
       setBallsBtn: document.getElementById('setBallsBtn'),
       setTimersBtn: document.getElementById('setTimersBtn'),
+      rejectIllegalWordsInput: document.getElementById('rejectIllegalWordsInput'),
       revealAnswerBtn: document.getElementById('revealAnswerBtn'),
       resetRoundBtn: document.getElementById('resetRoundBtn'),
       resetSessionBtn: document.getElementById('resetSessionBtn'),
@@ -3121,6 +3161,9 @@
       assignHostField(els.guessSecondsInput, 'guessSeconds', String(state.guessWindowSeconds || 100));
       assignHostField(els.resultsSecondsInput, 'resultsSeconds', String(state.resultsWindowSeconds || 20));
       assignHostField(els.ballsInput, 'balls', String(state.ballsRemaining ?? 0));
+      if (els.rejectIllegalWordsInput) {
+        els.rejectIllegalWordsInput.checked = Boolean(state.rejectIllegalWords);
+      }
       assignHostField(els.hostNoteInput, 'hostNote', state.hostNote || '');
       assignHostField(els.championInput, 'champion', state.championDisplayName || '');
       if (state.eventCode && state.eventCode !== 'default') {
@@ -3591,6 +3634,19 @@
     }, 'Balls remaining updated.').catch((error) => {
       setStatus(els.actionStatus, error.message || 'Could not update balls.', 'error');
     }));
+    els.rejectIllegalWordsInput?.addEventListener('change', () => {
+      const want = Boolean(els.rejectIllegalWordsInput.checked);
+      runAction(
+        'set-reject-illegal-words',
+        { rejectIllegalWords: want },
+        want
+          ? 'Illegal words will be refused on the player phones.'
+          : 'Illegal words can be submitted again.',
+      ).catch((error) => {
+        els.rejectIllegalWordsInput.checked = !want;
+        setStatus(els.actionStatus, error.message || 'Could not update word rule.', 'error');
+      });
+    });
     els.setTimersBtn.addEventListener('click', () => runAction('set-timers', {
       guessWindowSeconds: Number(els.guessSecondsInput.value),
       resultsWindowSeconds: Number(els.resultsSecondsInput.value),

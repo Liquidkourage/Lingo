@@ -2669,6 +2669,7 @@ function serializeState(row) {
       ? new Date(row.all_players_submitted_at).toISOString()
       : null,
     allSubmittedGraceSeconds: ALL_SUBMITTED_GRACE_SECONDS,
+    rejectIllegalWords: Boolean(row.reject_illegal_words),
     phaseEndsAtIso: phaseEndsAtIsoForState(row),
     serverNowIso: nowIso(),
     ...timerRemainingForState(row),
@@ -2804,8 +2805,19 @@ async function updateState(patch, client = pool) {
     params
   );
 
-  const updated = result.rows[0];
+  let updated = result.rows[0];
   queueLiveNotify(client);
+  if (Object.prototype.hasOwnProperty.call(patch, "reject_illegal_words")) {
+    const flagResult = await client.query(
+      `update app_state
+       set reject_illegal_words = $1,
+           updated_at = now()
+       where event_code = $2
+       returning *`,
+      [Boolean(patch.reject_illegal_words), currentEventCode()],
+    );
+    updated = flagResult.rows[0] || updated;
+  }
   if (Object.prototype.hasOwnProperty.call(patch, "current_word")) {
     const previousWord = normalizeWordInput(state.current_word);
     const nextWord = normalizeWordInput(updated.current_word);
@@ -3673,6 +3685,25 @@ app.post("/api/public/leave", async (req, res) => {
   }
 });
 
+app.post("/api/public/check-guess", async (req, res) => {
+  try {
+    const guess = normalizeWordInput(req.body?.guess);
+    if (!isFiveLetterWord(guess)) {
+      res.json({ ok: true, legal: false, enforced: false, complete: false });
+      return;
+    }
+    const state = await getState();
+    if (!state.reject_illegal_words) {
+      res.json({ ok: true, legal: true, enforced: false });
+      return;
+    }
+    const legal = await isLegalWord(pool, guess);
+    res.json({ ok: true, legal, enforced: true });
+  } catch (error) {
+    res.status(400).json({ ok: false, error: error.message });
+  }
+});
+
 app.post("/api/public/submit-guess", async (req, res) => {
   const displayName = normalizeDisplayName(req.body.displayName);
   const playerToken = normalizePlayerToken(req.body.playerToken);
@@ -3715,6 +3746,14 @@ app.post("/api/public/submit-guess", async (req, res) => {
     if (playerRow.solved_current_word
       || await playerHasPerfectSolveForRound(state, playerRow, client)) {
       throw new Error("You already solved this word for the round.");
+    }
+
+    if (state.reject_illegal_words && !(await isLegalWord(client, guess))) {
+      const alreadyThisGuess = normalizeWordInput(playerRow.current_guess) === guess
+        && Number(playerRow.round_number) === Number(state.round_number);
+      if (!alreadyThisGuess) {
+        throw new Error("Not a word. You can't submit that.");
+      }
     }
 
     const upsertResult = await client.query(
@@ -4098,6 +4137,11 @@ async function handleAdminAction(action, body) {
       return serializeState(await updateState({
         guess_window_seconds: normalizedGuessWindowSeconds(body.guessWindowSeconds),
         results_window_seconds: normalizedResultsWindowSeconds(body.resultsWindowSeconds),
+      }));
+    }
+    case "set-reject-illegal-words": {
+      return serializeState(await updateState({
+        reject_illegal_words: Boolean(body.rejectIllegalWords),
       }));
     }
     case "refresh-word-suggestions": {

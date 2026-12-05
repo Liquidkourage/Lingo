@@ -40,6 +40,7 @@ alter table app_state add column if not exists round_ball_stakes jsonb not null 
 alter table app_state add column if not exists guess_window_seq integer not null default 0;
 alter table app_state add column if not exists all_players_submitted_at timestamptz;
 alter table app_state add column if not exists event_code text;
+alter table app_state add column if not exists reject_illegal_words boolean not null default false;
 update app_state set event_code = 'default' where event_code is null or event_code = '';
 alter table app_state alter column event_code set default 'default';
 

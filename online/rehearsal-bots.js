@@ -205,6 +205,10 @@ async function submitRehearsalBotGuesses({
       guess = answer;
       solved += 1;
     } else if (role === "illegal") {
+      if (state.reject_illegal_words) {
+        skipped += 1;
+        continue;
+      }
       guess = REHEARSAL_ILLEGAL_GUESS;
       illegal += 1;
     } else {

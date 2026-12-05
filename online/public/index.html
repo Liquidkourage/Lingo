@@ -926,6 +926,37 @@
       cursor: not-allowed;
     }
 
+    .word-tiles.is-not-a-word .letter-input {
+      border-color: var(--show-red);
+      box-shadow: 0 0 16px rgba(255, 34, 68, 0.4);
+    }
+
+    #submitButton.is-refused:disabled {
+      opacity: 1;
+      filter: none;
+      color: #fff;
+      background: #3a1020;
+      border-color: var(--show-red);
+      box-shadow: 0 0 16px rgba(255, 34, 68, 0.35);
+      cursor: not-allowed;
+      font-size: 0.72rem;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+
+    .illegal-guess-note {
+      margin: 0.55rem 0 0;
+      text-align: center;
+      color: var(--show-red);
+      font-size: 0.95rem;
+      font-weight: 800;
+      line-height: 1.35;
+    }
+
+    .illegal-guess-note[hidden] {
+      display: none !important;
+    }
+
     .message {
       min-height: 1.35em;
       margin-top: 0.35rem;
@@ -2174,6 +2205,7 @@
             <button id="submitButton" class="btn-primary" type="button">Submit guess</button>
             <button id="clearButton" class="secondary" type="button">Clear</button>
           </div>
+          <p id="illegalGuessNote" class="illegal-guess-note" hidden aria-live="assertive">Not a word. You can't submit that.</p>
         </div>
 
         <div class="round-history" id="roundHistory">
@@ -2295,6 +2327,7 @@
       sessionDisplayName: document.getElementById('sessionDisplayName'),
       leaveGameBtn: document.getElementById('leaveGameBtn'),
       message: document.getElementById('message'),
+      illegalGuessNote: document.getElementById('illegalGuessNote'),
       hostMessageCompose: document.getElementById('hostMessageCompose'),
       hostMessageInput: document.getElementById('hostMessageInput'),
       hostMessageSend: document.getElementById('hostMessageSend'),
@@ -2316,6 +2349,11 @@
     let tickTimer = null;
     let guessDraftDirty = false;
     let lastPlayPhase = 'idle';
+    const ILLEGAL_GUESS_MESSAGE = "Not a word. You can't submit that.";
+    let blockedIllegalGuess = '';
+    let wordCheckToken = 0;
+    let wordCheckTimer = null;
+    let wordCheckPendingGuess = '';
     let lastWasBingoMode = false;
     let lastScrambleKey = '';
     let lastScrambleDisplay = '';
@@ -3225,6 +3263,7 @@
         }
       }
       syncGuessTilesFromCapture();
+      scheduleIllegalWordCheck();
     }
 
     function isEditingGuessCapture() {
@@ -3346,8 +3385,80 @@
         state
         && (state.phase || 'idle') === 'guessing'
         && isViewerJoined(state)
-        && !Boolean(state?.viewer?.isSolved),
+        && !Boolean(state?.viewer?.isSolved)
+        && !guessIsBlocked(),
       );
+    }
+
+    function rejectsIllegalWords(state = currentState) {
+      return Boolean(state && state.rejectIllegalWords);
+    }
+
+    function guessIsBlocked(guess = currentGuess()) {
+      return rejectsIllegalWords() && blockedIllegalGuess !== '' && blockedIllegalGuess === guess;
+    }
+
+    function paintIllegalGuess() {
+      const blocked = guessIsBlocked();
+      els.wordTiles?.classList.toggle('is-not-a-word', blocked);
+      els.submit?.classList.toggle('is-refused', blocked);
+      if (els.illegalGuessNote) {
+        els.illegalGuessNote.hidden = !blocked;
+        els.illegalGuessNote.textContent = blocked ? ILLEGAL_GUESS_MESSAGE : '';
+      }
+      if (!blocked && els.message.textContent === ILLEGAL_GUESS_MESSAGE) {
+        setMessage('');
+      }
+    }
+
+    function scheduleIllegalWordCheck() {
+      const guess = currentGuess();
+      const saved = normalizedGuessText(currentState?.viewer?.roundGuess || '');
+      const checking = rejectsIllegalWords()
+        && canDraftGuess()
+        && guess.length === 5
+        && guess !== saved;
+      if (!checking) {
+        if (wordCheckTimer) window.clearTimeout(wordCheckTimer);
+        wordCheckTimer = null;
+        wordCheckPendingGuess = '';
+        wordCheckToken += 1;
+        blockedIllegalGuess = '';
+        paintIllegalGuess();
+        updateSubmitEnabled();
+        return;
+      }
+      if (blockedIllegalGuess === guess) {
+        paintIllegalGuess();
+        updateSubmitEnabled();
+        return;
+      }
+      if (wordCheckPendingGuess === guess && wordCheckTimer) return;
+      if (wordCheckTimer) window.clearTimeout(wordCheckTimer);
+      wordCheckPendingGuess = guess;
+      wordCheckTimer = window.setTimeout(() => {
+        wordCheckTimer = null;
+        wordCheckPendingGuess = '';
+        checkIllegalWord(guess).catch(() => {});
+      }, 160);
+    }
+
+    async function checkIllegalWord(guess) {
+      const token = ++wordCheckToken;
+      const response = await fetch('/api/public/check-guess', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(TypeoEvent.eventJson({ guess })),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (token !== wordCheckToken || currentGuess() !== guess) return;
+      if (!rejectsIllegalWords() || !payload.ok || !payload.enforced || payload.legal !== false) {
+        blockedIllegalGuess = '';
+      } else {
+        blockedIllegalGuess = guess;
+      }
+      paintIllegalGuess();
+      updateSubmitEnabled();
     }
 
     function hasSubmittedGuess() {
@@ -3476,6 +3587,10 @@
     }
 
     function updateSubmitLabel() {
+      if (guessIsBlocked()) {
+        els.submit.textContent = 'Not a word';
+        return;
+      }
       els.submit.textContent = hasSubmittedGuess() ? 'Update guess' : 'Submit guess';
     }
 
@@ -4225,6 +4340,7 @@
       const canDraft = canDraftGuess();
       const canSubmit = canSubmitGuess();
       els.submit.disabled = !canSubmit;
+      els.submit.classList.toggle('is-refused', guessIsBlocked());
       els.clear.disabled = !canDraft;
       els.inputs.forEach((input) => {
         input.disabled = !canDraft;
@@ -4519,6 +4635,7 @@
       updateSubmitEnabled();
       updateAuthFieldsForPlayState(state);
       syncGuessDraftFromState(state);
+      scheduleIllegalWordCheck();
       schedulePolling();
       maybeFocusNameField(phase);
       reclaimGuessFocusIfStolen();
@@ -4746,7 +4863,13 @@
         }
         renderPublicState(payload.publicState);
       } catch (error) {
-        setMessage(error.message || 'Error processing submission.', 'error');
+        const text = error.message || 'Error processing submission.';
+        if (text === ILLEGAL_GUESS_MESSAGE && guess.length === 5) {
+          blockedIllegalGuess = guess;
+          paintIllegalGuess();
+        } else {
+          setMessage(text, 'error');
+        }
       } finally {
         updateSubmitEnabled();
       }
@@ -4770,6 +4893,7 @@
       els.guessCapture.addEventListener('input', () => {
         guessDraftDirty = true;
         syncGuessTilesFromCapture();
+        scheduleIllegalWordCheck();
         const guess = normalizedGuessText(els.guessCapture.value);
         const caret = els.guessCapture.selectionStart ?? guess.length;
         guessCaretIndex = Math.min(Math.max(0, caret), Math.max(0, guess.length));
