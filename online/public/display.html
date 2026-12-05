@@ -5588,26 +5588,47 @@
     }
 
     .stage[data-phase="idle"] .player-card[data-phone="true"] .player-crown {
-      top: 0;
+      top: -22px;
       left: 50%;
       right: auto;
       width: auto;
       height: auto;
       translate: -50% 0;
-      z-index: 4;
-      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 6px rgba(255, 204, 0, 0.45));
+      z-index: 1;
+      filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 8px rgba(255, 204, 0, 0.55));
     }
 
     .stage[data-phase="idle"] .player-card[data-phone="true"] .player-crown img {
-      width: 24px;
-      height: 19px;
+      width: clamp(36px, 40cqh, 68px);
+      height: clamp(36px, 40cqh, 68px);
     }
 
     .stage[data-phase="idle"] .player-card[data-phone="true"] .player-crown-title {
-      margin-top: 0;
-      font-size: 8px;
-      letter-spacing: 0.08em;
+      margin-top: -12px;
+      font-size: clamp(8px, 8cqh, 12px);
+      letter-spacing: 0.12em;
       line-height: 1;
+    }
+
+    .stage[data-phase="idle"] .player-card[data-phone="true"][data-monarch="true"] .phone-screen {
+      overflow: visible;
+    }
+
+    .player-card[data-phone="true"][data-monarch="true"] .player-name,
+    .player-card[data-phone="true"][data-monarch="true"] .phone-cipher,
+    .player-card[data-phone="true"][data-monarch="true"] .phone-result-mark {
+      position: relative;
+      z-index: 3;
+    }
+
+    .stage[data-phase="idle"] .player-card[data-phone="true"][data-monarch="true"] .player-name-text,
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-monarch="true"] .player-name-text,
+    .stage[data-phase="results"] .player-card[data-phone="true"][data-monarch="true"] .player-name-text,
+    .stage[data-phase="ended"] .player-card[data-phone="true"][data-monarch="true"] .player-name-text {
+      text-shadow:
+        0 1px 0 #140c00,
+        0 0 2px #140c00,
+        0 0 1px #140c00;
     }
 
     .stage[data-phase="idle"] .phone-cipher {
@@ -5661,24 +5682,30 @@
       width: auto;
       height: auto;
       translate: -50% 0;
-      z-index: 4;
-      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 6px rgba(255, 204, 0, 0.45));
+      z-index: 1;
+      filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 8px rgba(255, 204, 0, 0.55));
     }
 
     .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-crown img,
     .stage[data-phase="results"] .player-card[data-phone="true"] .player-crown img,
     .stage[data-phase="ended"] .player-card[data-phone="true"] .player-crown img {
-      width: 22px;
-      height: 17px;
+      width: clamp(28px, 24cqw, 46px);
+      height: clamp(28px, 24cqw, 46px);
     }
 
     .stage[data-phase="guessing"] .player-crown-title,
     .stage[data-phase="results"] .player-crown-title,
     .stage[data-phase="ended"] .player-crown-title {
-      margin-top: 0;
-      font-size: 8px;
-      letter-spacing: 0.06em;
+      margin-top: -20px;
+      font-size: clamp(8px, 4cqh, 12px);
+      letter-spacing: 0.1em;
       line-height: 1;
+    }
+
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-monarch="true"] .phone-screen,
+    .stage[data-phase="results"] .player-card[data-phone="true"][data-monarch="true"] .phone-screen,
+    .stage[data-phase="ended"] .player-card[data-phone="true"][data-monarch="true"] .phone-screen {
+      overflow: visible;
     }
 
     .stage[data-phase="guessing"] .player-card[data-phone="true"][data-lingo-ambassador="true"] .phone-screen,
@@ -5702,7 +5729,7 @@
       border-style: solid !important;
       border-color: transparent !important;
       box-shadow: none !important;
-      overflow: hidden;
+      overflow: visible;
     }
 
     .player-card[data-status="locked"] {
@@ -8508,12 +8535,15 @@
       let crownEl = card.querySelector(".player-crown");
       if (!crownEl) {
         crownEl = renderPlayerCrown();
-        card.insertBefore(crownEl, card.firstChild);
       } else if (!crownEl.querySelector(".player-crown-title")) {
         const title = document.createElement("span");
         title.className = "player-crown-title";
         title.textContent = "MONARCH";
         crownEl.appendChild(title);
+      }
+      const crownHost = card.querySelector(".phone-screen") || card;
+      if (crownEl.parentElement !== crownHost) {
+        crownHost.appendChild(crownEl);
       }
       let kicker = card.querySelector(".player-champion-kicker");
       if (!kicker) {
