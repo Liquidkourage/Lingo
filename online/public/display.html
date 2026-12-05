@@ -322,6 +322,79 @@
       to { opacity: 0; }
     }
 
+    .phase-callout {
+      position: absolute;
+      inset: 0;
+      z-index: 52;
+      display: grid;
+      place-items: center;
+      padding: 8%;
+      background: rgba(0, 0, 0, 0.62);
+      pointer-events: none;
+    }
+
+    .phase-callout[hidden] {
+      display: none !important;
+    }
+
+    .phase-callout-card {
+      width: min(920px, 78%);
+      padding: 0.55em 0.7em 0.7em;
+      border-radius: 28px;
+      border: 4px solid #ffcc00;
+      background: #070b14;
+      text-align: center;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+      animation: phase-callout-in 280ms cubic-bezier(0.2, 0.85, 0.2, 1) both;
+    }
+
+    .phase-callout[data-kind="results"] .phase-callout-card {
+      border-color: #ff9a1f;
+    }
+
+    .phase-callout[data-kind="ended"] .phase-callout-card {
+      border-color: #f4f6f8;
+    }
+
+    .phase-callout-kicker,
+    .phase-callout-note {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #d5dbe8;
+    }
+
+    .phase-callout-title {
+      margin: 0.08em 0 0.12em;
+      font-size: 108px;
+      font-weight: 900;
+      line-height: 0.95;
+      letter-spacing: -0.03em;
+      text-transform: uppercase;
+      color: #fff;
+    }
+
+    .phase-callout[data-kind="guess"] .phase-callout-title {
+      color: #ffe14a;
+    }
+
+    .phase-callout[data-kind="results"] .phase-callout-title {
+      color: #ffb020;
+    }
+
+    @keyframes phase-callout-in {
+      from { opacity: 0; transform: translateY(18px) scale(0.96); }
+      to { opacity: 1; transform: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .phase-callout-card {
+        animation: none;
+      }
+    }
+
     .logo-wrap {
       position: absolute;
       left: 50%;
@@ -5430,6 +5503,14 @@
       <div class="stage-ui">
         <div class="ui-topline" id="topLine" hidden aria-hidden="true"></div>
 
+        <div class="phase-callout" id="phaseCallout" hidden aria-live="assertive">
+          <div class="phase-callout-card">
+            <p class="phase-callout-kicker" id="phaseCalloutKicker"></p>
+            <p class="phase-callout-title" id="phaseCalloutTitle"></p>
+            <p class="phase-callout-note" id="phaseCalloutNote"></p>
+          </div>
+        </div>
+
         <div class="answer-fanfare" id="answerFanfare" hidden aria-live="polite">
           <p class="answer-fanfare-kicker">The word was</p>
           <p class="answer-fanfare-word" id="answerFanfareWord"></p>
@@ -5598,6 +5679,10 @@
       championFanfareName: document.getElementById("championFanfareName"),
       solveFanfare: document.getElementById("solveFanfare"),
       solveFanfareNames: document.getElementById("solveFanfareNames"),
+      phaseCallout: document.getElementById("phaseCallout"),
+      phaseCalloutKicker: document.getElementById("phaseCalloutKicker"),
+      phaseCalloutTitle: document.getElementById("phaseCalloutTitle"),
+      phaseCalloutNote: document.getElementById("phaseCalloutNote"),
       ballsplosionOverlay: document.getElementById("ballsplosionOverlay"),
       leaderboardOverlay: document.getElementById("leaderboardOverlay"),
       leaderboardList: document.getElementById("leaderboardList"),
@@ -5669,6 +5754,7 @@
     let championFanfareInitialized = false;
     let lastRevealFanfareKey = "";
     let solveFanfareTimer = null;
+    let phaseCalloutTimer = null;
     let tickTimer = null;
     let lobbyPageIndex = 0;
     let lobbyRotateTimer = null;
@@ -8107,6 +8193,59 @@
       return `${list.slice(0, -1).join(", ")}, and ${list[list.length - 1]}`;
     }
 
+    function phaseCalloutCopy(phase, previousPhase, state) {
+      if (phase === "guessing") {
+        if (previousPhase === "results") {
+          return { kind: "guess", kicker: "Next chance", title: "Guess again", note: "Lock in a word" };
+        }
+        return { kind: "guess", kicker: "It's open", title: "Guess now", note: "Send it from your phone" };
+      }
+      if (phase === "results") {
+        return { kind: "results", kicker: "Hold your phones", title: "Results", note: "Do not guess" };
+      }
+      if (phase === "ended") {
+        const word = String(state.revealedWord || "").trim();
+        if (state.answerRevealed && word) {
+          return { kind: "ended", kicker: "The word was", title: word, note: "Round over" };
+        }
+        return { kind: "ended", kicker: "That's the round", title: "Round over", note: "Waiting for the next word" };
+      }
+      return null;
+    }
+
+    function presentPhaseCallout(state, previousPhase) {
+      const phase = state.phase || "idle";
+      if (!previousPhase || previousPhase === phase) {
+        return;
+      }
+      const winners = Array.isArray(state.correctGuessWinners) ? state.correctGuessWinners : [];
+      const revealKey = String(state.revealFanfareKey || "");
+      const solveTakesTheMoment = previousPhase === "guessing"
+        && (phase === "results" || phase === "ended")
+        && winners.length > 0
+        && revealKey
+        && revealKey !== lastRevealFanfareKey;
+      if (solveTakesTheMoment) {
+        return;
+      }
+      const copy = phaseCalloutCopy(phase, previousPhase, state);
+      if (!copy || !els.phaseCallout) {
+        return;
+      }
+      els.phaseCallout.dataset.kind = copy.kind;
+      els.phaseCalloutKicker.textContent = copy.kicker;
+      els.phaseCalloutTitle.textContent = copy.title;
+      els.phaseCalloutNote.textContent = copy.note;
+      els.phaseCallout.hidden = false;
+      if (phaseCalloutTimer) {
+        window.clearTimeout(phaseCalloutTimer);
+      }
+      phaseCalloutTimer = window.setTimeout(() => {
+        els.phaseCallout.hidden = true;
+        phaseCalloutTimer = null;
+      }, 2600);
+    }
+
     function renderSolveFanfare(state, previousPhase) {
       const phase = state.phase || "idle";
       if (previousPhase !== "guessing" || (phase !== "results" && phase !== "ended")) {
@@ -8315,6 +8454,7 @@
       els.statSubmitted.textContent = String(currentState.submittedThisRound || 0);
 
       renderAnswerFanfare(currentState);
+      presentPhaseCallout(currentState, previousPhase);
       renderSolveFanfare(currentState, previousPhase);
       renderChampionFanfare(currentState);
       renderDisplayBroadcast(currentState);
