@@ -102,10 +102,11 @@
   const WILLO_FOOT_Y = 210 * WILLO_SCALE;
   const WILLO_MOUTH_X = 258 * WILLO_SCALE;
   const WILLO_MOUTH_Y = 176 * WILLO_SCALE;
-  const WILLO_DROP_FRAME_MS = 22;
   const WILLO_DROP_PLAY_END = 18;
   const WILLO_WALK_SPEED = 1200;
-  const WILLO_STRIDE = 140;
+  const DOGGO_SIM_MS = 1000 / 60;
+  const DOGGO_WALK_HOLDS = 2;
+  const DOGGO_DROP_HOLDS = 2;
   const WILLO_GRAVITY = 1100 * WILLO_SCALE;
   const WILLO_BALL_W = 31 * WILLO_SCALE;
   const WILLO_BALL_H = 30 * WILLO_SCALE;
@@ -272,14 +273,16 @@
     bottomLine.textContent = "Enjoy, Ballsheviks!";
     container.append(topLine, bottomLine);
 
-    const canvas = document.createElement("canvas");
-    canvas.className = "doggo-stage";
-    canvas.width = 1920;
-    canvas.height = 1080;
-    canvas.setAttribute("role", "img");
-    canvas.setAttribute("aria-label", "Doggo");
-    const ctx = canvas.getContext("2d", { alpha: true });
-    container.appendChild(canvas);
+    const actor = document.createElement("div");
+    actor.className = "doggo-actor";
+    const sprite = document.createElement("canvas");
+    sprite.width = DOG_DRAW_W;
+    sprite.height = DOG_DRAW_H;
+    sprite.setAttribute("role", "img");
+    sprite.setAttribute("aria-label", "Doggo");
+    const spriteCtx = sprite.getContext("2d", { alpha: true });
+    actor.appendChild(sprite);
+    container.appendChild(actor);
 
     const targets = cardsOnScreen(container, count);
     container.dataset.willoDrops = String(targets.length);
@@ -292,16 +295,19 @@
     let frame = 0;
     let finished = false;
     let mode = "carry";
-    let modeTime = 0;
-    let emptySince = 0;
     let nextDrop = 0;
     let released = false;
     let footX = -WILLO_W * 0.4;
+    let prevFootX = footX;
     const walkOrigin = footX;
-    const walkFramePx = WILLO_STRIDE / 10;
-    let lastNow = performance.now();
+    const walkFramePx = WILLO_WALK_SPEED * DOGGO_WALK_HOLDS * DOGGO_SIM_MS / 1000;
+    let lastNow = 0;
+    let simBank = 0;
     let dogWhich = "carry";
     let dogIndex = 0;
+    let paintedKey = "";
+    let modeSteps = 0;
+    let emptySteps = 0;
     const dropFrames = WILLO_DROP_PLAY_END - WILLO_DROP_START + 1;
     const safety = window.setTimeout(finish, reduced ? 1600 : 4000 + targets.length * 1800);
 
@@ -314,68 +320,90 @@
       dogIndex = index;
     }
 
-    function paint() {
-      ctx.clearRect(0, 0, 1920, 1080);
-      const ballBitmap = doggoReel.ball;
-      loose.forEach((ball) => {
-        const dx = Math.round(ball.x - BALL_DRAW_W / 2);
-        const dy = Math.round(ball.y - BALL_DRAW_H / 2);
-        if (ballBitmap) ctx.drawImage(ballBitmap, dx, dy, BALL_DRAW_W, BALL_DRAW_H);
-        else if (doggoSource.ball) ctx.drawImage(doggoSource.ball, dx, dy, BALL_DRAW_W, BALL_DRAW_H);
-      });
-      const dx = Math.round(footX - WILLO_FOOT_X);
-      const dy = Math.round(footY - WILLO_FOOT_Y);
+    function paintSprite() {
+      const key = `${dogWhich}:${dogIndex}`;
+      if (key === paintedKey) return;
+      paintedKey = key;
+      spriteCtx.clearRect(0, 0, DOG_DRAW_W, DOG_DRAW_H);
       const bitmap = doggoReel[dogWhich] && doggoReel[dogWhich][dogIndex];
       if (bitmap) {
-        ctx.drawImage(bitmap, dx, dy, DOG_DRAW_W, DOG_DRAW_H);
+        spriteCtx.drawImage(bitmap, 0, 0, DOG_DRAW_W, DOG_DRAW_H);
         return;
       }
       const sheet = doggoSource[dogWhich];
       if (!sheet) return;
       const col = dogIndex % 10;
       const row = dogWhich === "full" ? Math.floor(dogIndex / 10) : 0;
-      ctx.drawImage(
+      spriteCtx.drawImage(
         sheet,
         col * WILLO_FRAME_W,
         row * WILLO_FRAME_H,
         WILLO_FRAME_W,
         WILLO_FRAME_H,
-        dx,
-        dy,
+        0,
+        0,
         DOG_DRAW_W,
         DOG_DRAW_H,
       );
     }
 
+    function placeActor(x) {
+      actor.style.transform = `translate3d(${x - WILLO_FOOT_X}px, ${footY - WILLO_FOOT_Y}px, 0)`;
+    }
+
+    function makeBall() {
+      const el = document.createElement("canvas");
+      el.className = "doggo-ball";
+      el.width = BALL_DRAW_W;
+      el.height = BALL_DRAW_H;
+      const ballCtx = el.getContext("2d", { alpha: true });
+      if (doggoReel.ball) ballCtx.drawImage(doggoReel.ball, 0, 0, BALL_DRAW_W, BALL_DRAW_H);
+      else if (doggoSource.ball) ballCtx.drawImage(doggoSource.ball, 0, 0, BALL_DRAW_W, BALL_DRAW_H);
+      return el;
+    }
+
+    function placeBall(ball, y) {
+      ball.el.style.transform = `translate3d(${ball.x - BALL_DRAW_W / 2}px, ${y - BALL_DRAW_H / 2}px, 0)`;
+    }
+
     function spawnBall(spot) {
-      loose.push({
+      const el = makeBall();
+      container.appendChild(el);
+      const mouthY = footY - WILLO_FOOT_Y + WILLO_MOUTH_Y;
+      const ball = {
+        el,
         x: footX - WILLO_FOOT_X + WILLO_MOUTH_X,
-        mouthY: footY - WILLO_FOOT_Y + WILLO_MOUTH_Y,
-        y: footY - WILLO_FOOT_Y + WILLO_MOUTH_Y,
-        bornAt: performance.now(),
+        mouthY,
+        y: mouthY,
+        prevY: mouthY,
+        age: 0,
         landY: spot.landY || spot.y,
         landed: false,
         card: spot.card,
-      });
+      };
+      loose.push(ball);
+      placeBall(ball, mouthY);
     }
 
-    function stepBalls(now) {
+    function stepBalls() {
       loose.forEach((ball) => {
-        if (!ball.landed) {
-          const t = Math.max(0, (now - ball.bornAt) / 1000);
-          const next = ball.mouthY + 0.5 * WILLO_GRAVITY * t * t;
-          if (next >= ball.landY) {
-            ball.y = ball.landY;
-            ball.landed = true;
-            const ring = document.createElement("span");
-            ring.className = "chase-land";
-            ring.style.left = `${ball.x}px`;
-            ring.style.top = `${ball.y}px`;
-            container.appendChild(ring);
-            if (ball.card) ball.card.classList.add("is-ball-catch");
-          } else {
-            ball.y = next;
-          }
+        if (ball.landed) return;
+        ball.prevY = ball.y;
+        ball.age += DOGGO_SIM_MS;
+        const t = ball.age / 1000;
+        const next = ball.mouthY + 0.5 * WILLO_GRAVITY * t * t;
+        if (next >= ball.landY) {
+          ball.y = ball.landY;
+          ball.prevY = ball.landY;
+          ball.landed = true;
+          const ring = document.createElement("span");
+          ring.className = "chase-land";
+          ring.style.left = `${ball.x}px`;
+          ring.style.top = `${ball.y}px`;
+          container.appendChild(ring);
+          if (ball.card) ball.card.classList.add("is-ball-catch");
+        } else {
+          ball.y = next;
         }
       });
     }
@@ -395,40 +423,50 @@
 
     function showReduced() {
       if (targets[0]) footX = releaseFootX(targets[0]);
+      prevFootX = footX;
       showDog("carry", 0);
+      paintSprite();
+      placeActor(footX);
       targets.forEach((spot) => {
+        const el = makeBall();
+        container.appendChild(el);
         const ball = {
+          el,
           x: spot.x,
           y: spot.landY || spot.y,
+          prevY: spot.landY || spot.y,
           landed: true,
           card: spot.card,
         };
         if (spot.card) spot.card.classList.add("is-ball-catch");
         loose.push(ball);
+        placeBall(ball, ball.y);
       });
-      paint();
     }
 
-    function tick(now) {
-      if (finished) return;
-      const dt = Math.min(120, Math.max(0, now - lastNow));
-      lastNow = now;
+    function walkFrame() {
+      const step = Math.floor((footX - walkOrigin) / walkFramePx);
+      return ((step % 10) + 10) % 10;
+    }
 
+    function simulate() {
+      prevFootX = footX;
       if (mode === "carry" || mode === "empty") {
-        footX += WILLO_WALK_SPEED * dt / 1000;
+        footX += WILLO_WALK_SPEED * DOGGO_SIM_MS / 1000;
       }
 
       if (mode === "carry" && nextDrop < targets.length && footX >= releaseFootX(targets[nextDrop])) {
         footX = releaseFootX(targets[nextDrop]);
+        prevFootX = footX;
         mode = "drop";
-        modeTime = 0;
+        modeSteps = 0;
         released = false;
       }
 
       if (mode === "drop") {
-        const prevLocal = Math.floor(modeTime / WILLO_DROP_FRAME_MS);
-        modeTime += dt;
-        const local = Math.min(dropFrames - 1, Math.floor(modeTime / WILLO_DROP_FRAME_MS));
+        const prevLocal = Math.floor(modeSteps / DOGGO_DROP_HOLDS);
+        modeSteps += 1;
+        const local = Math.min(dropFrames - 1, Math.floor(modeSteps / DOGGO_DROP_HOLDS));
         const prevAbs = WILLO_DROP_START + Math.min(dropFrames - 1, prevLocal);
         const abs = WILLO_DROP_START + local;
         if (!released && prevAbs < WILLO_RELEASE_FRAME && abs >= WILLO_RELEASE_FRAME) {
@@ -436,36 +474,62 @@
           spawnBall(targets[nextDrop]);
         }
         showDog("full", abs);
-        if (modeTime >= dropFrames * WILLO_DROP_FRAME_MS) {
+        if (modeSteps >= dropFrames * DOGGO_DROP_HOLDS) {
           nextDrop += 1;
           if (nextDrop >= targets.length) {
             mode = "empty";
-            emptySince = now;
+            emptySteps = 0;
           } else {
             mode = "carry";
           }
         }
       } else if (mode === "carry") {
-        const step = Math.floor((footX - walkOrigin) / walkFramePx);
-        showDog("carry", ((step % 10) + 10) % 10);
+        showDog("carry", walkFrame());
       } else {
-        const step = Math.floor((footX - walkOrigin) / walkFramePx);
-        showDog("walk", ((step % 10) + 10) % 10);
+        showDog("walk", walkFrame());
+        emptySteps += 1;
         const settled = loose.every((ball) => ball.landed);
-        if (footX > 1980 && settled && now - emptySince > 400) {
+        if (footX > 1980 && settled && emptySteps > 24) {
           finish();
-          return;
         }
       }
 
-      stepBalls(now);
-      paint();
+      stepBalls();
+    }
+
+    function render(alpha) {
+      if (finished) return;
+      paintSprite();
+      placeActor(prevFootX + (footX - prevFootX) * alpha);
+      loose.forEach((ball) => {
+        const y = ball.landed ? ball.y : ball.prevY + (ball.y - ball.prevY) * alpha;
+        placeBall(ball, y);
+      });
+    }
+
+    function tick(now) {
+      if (finished) return;
+      if (!lastNow) lastNow = now;
+      let dt = now - lastNow;
+      lastNow = now;
+      if (dt > 80) dt = 80;
+      if (dt < 0) dt = 0;
+      simBank += dt;
+      let steps = 0;
+      while (simBank >= DOGGO_SIM_MS && steps < 5) {
+        simBank -= DOGGO_SIM_MS;
+        simulate();
+        steps += 1;
+        if (finished) return;
+      }
+      render(simBank / DOGGO_SIM_MS);
       frame = window.requestAnimationFrame(tick);
     }
 
     function begin() {
       if (finished) return;
-      lastNow = performance.now();
+      lastNow = 0;
+      simBank = 0;
       if (reduced) {
         showReduced();
         return;
