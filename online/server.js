@@ -3181,22 +3181,32 @@ app.get("/health", async (_req, res) => {
 
 app.post("/api/public/display-room", async (req, res) => {
   try {
-    const requested = normalizeEventCode(req.body?.eventCode || "");
-    if (requested && requested !== DEFAULT_EVENT_CODE) {
+    const raw = String(req.body?.eventCode || "").trim();
+    if (raw) {
+      const requested = normalizeEventCode(raw);
+      if (!requested || requested === DEFAULT_EVENT_CODE) {
+        res.status(400).json({ ok: false, error: "Type the 5-letter game code from the host." });
+        return;
+      }
       const existing = await pool.query(
         "select event_code from app_state where event_code = $1",
         [requested],
       );
-      if (existing.rows[0]) {
-        const code = existing.rows[0].event_code;
-        res.json({
-          ok: true,
-          created: false,
-          eventCode: code,
-          joinCode: displayJoinCode(code),
+      if (!existing.rows[0]) {
+        res.status(404).json({
+          ok: false,
+          error: "No game uses that code. Set it on the host first.",
         });
         return;
       }
+      const code = existing.rows[0].event_code;
+      res.json({
+        ok: true,
+        created: false,
+        eventCode: code,
+        joinCode: displayJoinCode(code),
+      });
+      return;
     }
     const code = await pickRandomEventCode(pool);
     const row = await createEventRow(code);
