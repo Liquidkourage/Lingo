@@ -281,10 +281,18 @@
       flex-wrap: wrap;
     }
 
+    .host-pair-hint,
     #connectStatus {
       flex: 1 1 100%;
       text-align: right;
       margin-top: 0;
+    }
+
+    .host-pair-hint {
+      margin: 0;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      color: rgba(210, 224, 240, 0.9);
     }
 
     .host-links {
@@ -1600,9 +1608,10 @@
           </div>
           <div class="host-connect-actions">
             <button id="createEventBtn" class="secondary" type="button">Set code</button>
-            <button id="connectBtn" class="good" type="button">Connect</button>
+            <button id="connectBtn" class="good" type="button">Pair</button>
             <button id="refreshBtn" class="secondary" type="button">Refresh</button>
           </div>
+          <p class="host-pair-hint">Type the code on the venue screen, then press Pair.<br>Set code starts a new word on this computer.</p>
           <div id="connectStatus" class="status"></div>
         </div>
       </div>
@@ -1731,7 +1740,7 @@
                 </tr>
               </thead>
               <tbody id="playerRosterBody">
-                <tr><td colspan="6" class="muted">Connect to load players.</td></tr>
+                <tr><td colspan="6" class="muted">Pair to load players.</td></tr>
               </tbody>
             </table>
           </div>
@@ -1759,7 +1768,7 @@
         <div class="word-round-setup">
           <div class="word-bank-panel">
             <p class="word-set-heading">Word bank</p>
-            <div class="word-pool-meta" id="wordPoolMeta">Connect to load suggestions.</div>
+            <div class="word-pool-meta" id="wordPoolMeta">Pair to load suggestions.</div>
             <ul id="wordSuggestionList" class="word-suggestion-list" aria-label="Word bank"></ul>
             <div class="row" style="margin-top:0.65rem;">
               <button id="refreshWordPoolBtn" class="secondary" type="button">Refresh bank</button>
@@ -2397,7 +2406,12 @@
         await loadBingoHostPlayers();
       }
       if (showStatus) {
-        setStatus(els.connectStatus, 'Connected to backend.', 'success');
+        const code = String(currentState?.joinCode || currentState?.eventCode || '').trim().toUpperCase();
+        setStatus(
+          els.connectStatus,
+          code && code !== 'DEFAULT' ? `Paired with ${code}.` : 'Paired.',
+          'success',
+        );
       }
     }
 
@@ -3541,7 +3555,7 @@
         scheduleHostPolling();
         scheduleHostTick();
       } catch (error) {
-        setStatus(els.connectStatus, error.message || 'Connection failed.', 'error');
+        setStatus(els.connectStatus, error.message || 'Could not pair.', 'error');
       }
     });
 
@@ -3557,9 +3571,7 @@
         const joinCode = String(state.joinCode || state.eventCode || '').toUpperCase();
         setStatus(
           els.connectStatus,
-          state.alreadyOpen
-            ? `Paired with ${joinCode}.`
-            : `${joinCode} is the game code. Open the venue screen — it shows the code to pair with.`,
+          `Paired with ${joinCode}.`,
           'success',
         );
         if (pollHandle) window.clearInterval(pollHandle);
@@ -3868,13 +3880,6 @@
     applyHostEventCode(initialCode);
 
     els.adminKey.value = storedKey();
-    if (els.adminKey.value) {
-      setStatus(
-        els.connectStatus,
-        'Admin key saved. Open the venue screen for a code, type it here, then Connect. Set code uses a word you choose.',
-        'success',
-      );
-    }
   </script>
 </body>
 </html>
