@@ -149,23 +149,11 @@
         y: 900,
       }));
     }
-    spots.sort((a, b) => a.y - b.y || a.x - b.x);
-    const rows = [];
+    spots.sort((a, b) => a.x - b.x || a.y - b.y);
     spots.forEach((spot) => {
-      const row = rows[rows.length - 1];
-      if (!row || Math.abs(spot.y - row[0].y) > 80) rows.push([spot]);
-      else row.push(spot);
+      spot.row = 0;
     });
-    const ordered = [];
-    rows.forEach((row, index) => {
-      row.sort((a, b) => a.x - b.x);
-      if (index % 2) row.reverse();
-      row.forEach((spot) => {
-        spot.row = index;
-        ordered.push(spot);
-      });
-    });
-    return ordered;
+    return spots;
   }
 
   function triggerBallsplosion(container, count) {
@@ -194,7 +182,7 @@
     walk.style.setProperty("--willo-height", `${WILLO_H}px`);
     walk.style.width = `${WILLO_W}px`;
     walk.style.height = `${WILLO_H}px`;
-    walk.style.transformOrigin = "center center";
+    walk.style.transformOrigin = "center bottom";
     const turn = document.createElement("div");
     turn.className = "willo-turn";
     const poses = {};
@@ -240,9 +228,10 @@
     const showMs = 160 + targets.length * slot + 700;
     const safety = window.setTimeout(finish, reduced ? 1600 : showMs + 1200);
 
-    function placeBall(ball, x, y, scale, opacity) {
+    function placeBall(ball, x, y, scale, opacity, scaleY) {
+      const sy = scaleY == null ? scale : scaleY;
       ball.el.style.opacity = String(opacity);
-      ball.el.style.transform = `translate3d(${x - BALL_SIZE / 2}px, ${y - BALL_SIZE / 2}px, 0) rotate(${ball.rotation}deg) scale(${scale})`;
+      ball.el.style.transform = `translate3d(${x - BALL_SIZE / 2}px, ${y - BALL_SIZE / 2}px, 0) rotate(${ball.rotation}deg) scale(${scale}, ${sy})`;
     }
 
     function finish() {
@@ -266,25 +255,31 @@
       });
     }
 
-    function mouthOf(left, top, pose, face) {
+    function mouthOf(left, top, pose, scaleX, scaleY) {
       const localX = pose === "drop" ? 0.91 : 0.89;
       const localY = pose === "drop" ? 0.56 : 0.36;
-      const visualX = face > 0 ? localX : 1 - localX;
-      return { x: left + visualX * WILLO_W, y: top + localY * WILLO_H };
+      const sx = scaleX || 1;
+      const sy = scaleY || 1;
+      return {
+        x: left + WILLO_W / 2 + (localX - 0.5) * WILLO_W * sx,
+        y: top + WILLO_H * (1 - (1 - localY) * sy),
+      };
     }
 
-    function dock(spot, face) {
-      const visualX = face > 0 ? 0.9 : 0.1;
-      const paw = Number.isFinite(spot.top) ? spot.top : spot.y - 90;
+    const laneTop = targets.reduce((min, spot) => (
+      Number.isFinite(spot.top) ? Math.min(min, spot.top) : min
+    ), 860);
+
+    function dock(spot) {
       return {
-        left: spot.x - visualX * WILLO_W,
-        top: Math.max(4, paw - WILLO_H + 10),
+        left: spot.x - 0.9 * WILLO_W,
+        top: Math.max(4, laneTop - WILLO_H + 6),
       };
     }
 
     if (reduced) {
       setPose("drop");
-      const home = dock(targets[0] || { x: 960, y: 700, top: 620 }, 1);
+      const home = dock(targets[0] || { x: 960, y: 700, top: 620 });
       walk.style.transform = `translate3d(${home.left}px, ${home.top}px, 0)`;
       balls.forEach((ball) => {
         ball.rotation = 12;
@@ -296,8 +291,9 @@
     }
 
     const first = targets[0] || { x: 960, y: 780, top: 700, row: 0 };
-    const intro = { x: first.x - WILLO_W, y: first.y, top: first.top, row: first.row };
+    const intro = { x: first.x - WILLO_W * 1.25, y: first.y, top: first.top, row: 0 };
     let anchor = null;
+    turn.style.transformOrigin = "center bottom";
 
     function tick(now) {
       if (finished) return;
@@ -309,27 +305,48 @@
       const index = Math.min(targets.length - 1, Math.max(0, Math.floor(Math.max(0, elapsed - 160) / slot)));
       const into = Math.min(1, Math.max(0, (elapsed - 160 - index * slot) / slot));
       const spot = targets[index];
-      const prev = index === 0 ? intro : targets[index - 1];
-      const face = spot.x >= prev.x ? 1 : -1;
-      const traveling = into < 0.4;
-      const pose = traveling ? "hop" : "drop";
-      const travel = traveling ? into / 0.4 : 1;
-      const ease = 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, travel));
-      const to = dock(spot, face);
-      if (!anchor) anchor = dock(intro, face);
-      const rowHop = prev.row !== spot.row ? 84 : 46;
-      const hop = Math.sin(Math.PI * Math.min(1, travel)) * rowHop;
+      const to = dock(spot);
+      if (!anchor) anchor = dock(intro);
+      const anticipate = 0.16;
+      const travelEnd = 0.5;
+      let pose = "hop";
+      let squashX = 1;
+      let squashY = 1;
+      let ease = 0;
+      let hop = 0;
+      let tilt = 0;
+      if (into < anticipate) {
+        const wind = Math.sin((into / anticipate) * Math.PI);
+        squashX = 1 + 0.2 * wind;
+        squashY = 1 - 0.24 * wind;
+        tilt = -10 * wind;
+      } else if (into < travelEnd) {
+        const travel = (into - anticipate) / (travelEnd - anticipate);
+        const stretch = Math.sin(Math.PI * travel);
+        ease = 1 - (1 - travel) * (1 - travel);
+        ease += 0.07 * Math.sin(travel * Math.PI);
+        hop = stretch * 92;
+        squashX = 1 - 0.14 * stretch;
+        squashY = 1 + 0.24 * stretch;
+        tilt = 18 * stretch;
+      } else {
+        pose = "drop";
+        ease = 1;
+        const pop = Math.sin(Math.min(1, ((into - travelEnd) / (1 - travelEnd)) * 1.35) * Math.PI);
+        squashX = 1 + 0.18 * pop;
+        squashY = 1 - 0.22 * pop;
+        tilt = -6 * pop;
+      }
       const left = anchor.left + (to.left - anchor.left) * ease;
       const top = Math.max(4, anchor.top + (to.top - anchor.top) * ease - hop);
       if (into >= 0.98) anchor = { left: to.left, top: to.top };
-      const tilt = face * Math.sin(Math.PI * Math.min(1, travel)) * 7;
       setPose(pose);
-      turn.style.transform = face < 0 ? "scaleX(-1)" : "";
-      walk.style.transform = `translate3d(${left}px, ${top}px, 0) rotate(${tilt}deg)`;
+      turn.style.transform = `scale(${squashX.toFixed(3)}, ${squashY.toFixed(3)})`;
+      walk.style.transform = `translate3d(${left}px, ${top}px, 0) rotate(${tilt.toFixed(2)}deg)`;
 
-      const mouth = mouthOf(left, top, pose, face);
+      const mouth = mouthOf(left, top, pose, squashX, squashY);
       const ball = balls[index];
-      if (ball && !traveling && !ball.born) {
+      if (ball && pose === "drop" && !ball.born) {
         ball.born = true;
         ball.bornAt = now;
         ball.fromX = mouth.x;
@@ -338,18 +355,22 @@
       balls.forEach((item) => {
         if (!item.born) return;
         if (item.landed) {
-          placeBall(item, item.x, item.y, 0.92, 1);
+          const since = now - item.landedAt;
+          const bounce = since < 220 ? Math.sin((since / 220) * Math.PI) : 0;
+          placeBall(item, item.x, item.y - bounce * 22, 0.92 + bounce * 0.28, 1, 0.92 - bounce * 0.24);
           return;
         }
-        const age = Math.min(1, (now - item.bornAt) / 240);
+        const age = Math.min(1, (now - item.bornAt) / 260);
         const drop = age * age;
-        const x = item.fromX + (item.x - item.fromX) * age;
+        const x = item.fromX + (item.x - item.fromX) * (1 - (1 - age) * (1 - age));
         const y = item.fromY + (item.y - item.fromY) * drop;
-        item.rotation += 28;
-        placeBall(item, x, y, 1 - age * 0.08, 1);
+        item.rotation += 46;
+        const stretch = 1 - age * 0.15;
+        placeBall(item, x, y, stretch + 0.18, 1, stretch - 0.08);
         if (age >= 1) {
           item.landed = true;
-          placeBall(item, item.x, item.y, 0.92, 1);
+          item.landedAt = now;
+          placeBall(item, item.x, item.y, 1.2, 1, 0.72);
           const ring = document.createElement("span");
           ring.className = "chase-land";
           ring.style.left = `${item.x}px`;
