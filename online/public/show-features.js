@@ -114,11 +114,13 @@
   const HUG_FOOT_Y = 172;
   const HUG_MOUTH_X = 97.5;
   const HUG_MOUTH_Y = 39.3;
+  const HUG_PAW_X = 132;
+  const HUG_PAW_Y = 56;
   const HUG_HOLD_STEPS = 6;
   const HUG_OPEN_STEPS = 10;
   const TWEEN_RISE_STEPS = 14;
-  const TWEEN_MOUTH_STEPS = 8;
   const TWEEN_SIT_STEPS = 14;
+  const TWEEN_PAW_STEPS = 10;
   const WILLO_ATLAS = {
     full: "/assets/willo/willo-atlas.png?v=1",
     carry: "/assets/willo/carry-loop-atlas.png?v=1",
@@ -382,6 +384,7 @@
     let dropPhase = "";
     let pendingMode = "carry";
     let blend = null;
+    let offered = null;
     const safety = window.setTimeout(
       finish,
       reduced ? 1600 : 4000 + targets.length * (900 + giftCount * 700),
@@ -526,6 +529,74 @@
       ball.el.style.transform = `translate3d(${x - BALL_DRAW_W / 2}px, ${y - BALL_DRAW_H / 2}px, 0)`;
     }
 
+    function poseStagePoint(which, localX, localY) {
+      const pose = poseMetrics(which);
+      return {
+        x: footX - pose.footX + localX,
+        y: footY - pose.footY + localY,
+      };
+    }
+
+    function walkMouthPoint() {
+      const pose = poseMetrics("carry");
+      return poseStagePoint("carry", pose.mouthX, pose.mouthY);
+    }
+
+    function hugMouthPoint() {
+      const pose = poseMetrics("hugOpen");
+      return poseStagePoint("hugOpen", pose.mouthX, pose.mouthY);
+    }
+
+    function hugPawPoint() {
+      return poseStagePoint("hugOpen", HUG_PAW_X, HUG_PAW_Y);
+    }
+
+    function offerBall(from, to) {
+      const el = makeBall();
+      container.appendChild(el);
+      const ball = {
+        el,
+        mode: "offer",
+        x: from.x,
+        prevX: from.x,
+        y: from.y,
+        prevY: from.y,
+        fromX: from.x,
+        fromY: from.y,
+        toX: to.x,
+        toY: to.y,
+        landed: false,
+      };
+      loose.push(ball);
+      offered = ball;
+      placeBall(ball, from.x, from.y);
+    }
+
+    function syncOffer(amount) {
+      if (!offered || offered.mode !== "offer") return;
+      const ease = tweenEase(amount);
+      const arc = Math.sin(ease * Math.PI) * 16;
+      offered.prevX = offered.x;
+      offered.prevY = offered.y;
+      offered.x = offered.fromX + (offered.toX - offered.fromX) * ease;
+      offered.y = offered.fromY + (offered.toY - offered.fromY) * ease - arc;
+    }
+
+    function releaseOffered(spot) {
+      if (!offered) return;
+      const ball = offered;
+      offered = null;
+      ball.mode = "fall";
+      ball.startX = ball.x;
+      ball.prevX = ball.x;
+      ball.mouthY = ball.y;
+      ball.prevY = ball.y;
+      ball.age = 0;
+      ball.landX = Number.isFinite(spot.landX) ? spot.landX : spot.x;
+      ball.landY = spot.landY || spot.y;
+      ball.card = spot.card;
+    }
+
     function spawnBall(spot) {
       const el = makeBall();
       container.appendChild(el);
@@ -536,6 +607,7 @@
       const landY = spot.landY || spot.y;
       const ball = {
         el,
+        mode: "fall",
         x: startX,
         prevX: startX,
         startX,
@@ -583,7 +655,7 @@
 
     function stepBalls() {
       loose.forEach((ball) => {
-        if (ball.landed) return;
+        if (ball.landed || ball.mode === "offer") return;
         ball.prevY = ball.y;
         ball.prevX = ball.x;
         ball.age += DOGGO_SIM_MS;
@@ -655,12 +727,15 @@
         return;
       }
       dropPhase = "rise";
-      startBlend(dogWhich, dogIndex, "hugHold", 0, TWEEN_RISE_STEPS, "rise");
+      const stand = doggoReel.hugOpen.length ? "hugOpen" : "hugHold";
+      startBlend(dogWhich, dogIndex, stand, 0, TWEEN_RISE_STEPS, "rise");
+      offerBall(walkMouthPoint(), hugPawPoint());
     }
 
-    function beginMouth(fromWhich, toWhich) {
-      dropPhase = fromWhich === "hugHold" ? "open" : "shut";
-      startBlend(fromWhich, 0, toWhich, 0, TWEEN_MOUTH_STEPS, "mouth");
+    function beginFetch() {
+      dropPhase = "fetch";
+      modeSteps = 0;
+      offerBall(hugMouthPoint(), hugPawPoint());
     }
 
     function beginSit() {
@@ -675,8 +750,8 @@
       spot.giftIndex = (spot.giftIndex || 0) + 1;
       if (spot.giftIndex < giftCount) {
         released = false;
-        if (doggoReel.hugHold.length && doggoReel.hugOpen.length) {
-          beginMouth("hugOpen", "hugHold");
+        if (doggoReel.hugOpen.length || doggoReel.hugHold.length) {
+          beginFetch();
         } else {
           dropPhase = "plain";
           modeSteps = 0;
@@ -685,7 +760,7 @@
         return;
       }
       nextDrop += 1;
-      if (doggoReel.hugHold.length) {
+      if (doggoReel.hugOpen.length || doggoReel.hugHold.length) {
         beginSit();
         return;
       }
@@ -699,40 +774,32 @@
 
     function stepDrop() {
       if (dropPhase === "rise") {
-        if (advanceBlend()) {
+        const rose = advanceBlend();
+        syncOffer(blend ? blend.t : 1);
+        if (rose) {
           finishBlend();
+          syncOffer(1);
+          dropPhase = "hold";
+          modeSteps = 0;
+        }
+        return;
+      }
+      if (dropPhase === "fetch") {
+        modeSteps += 1;
+        syncOffer(Math.min(1, modeSteps / TWEEN_PAW_STEPS));
+        if (modeSteps >= TWEEN_PAW_STEPS) {
+          syncOffer(1);
           dropPhase = "hold";
           modeSteps = 0;
         }
         return;
       }
       if (dropPhase === "hold") {
-        showDog("hugHold", 0);
+        showDog(doggoReel.hugOpen.length ? "hugOpen" : "hugHold", 0);
         modeSteps += 1;
         if (modeSteps >= HUG_HOLD_STEPS) {
-          released = false;
-          if (doggoReel.hugOpen.length) beginMouth("hugHold", "hugOpen");
-          else {
-            dropPhase = "show";
-            modeSteps = 0;
-            spawnBall(targets[nextDrop]);
-            released = true;
-          }
-        }
-        return;
-      }
-      if (dropPhase === "open") {
-        const opened = advanceBlend();
-        if (!released && blend && blend.t >= 0.55) {
+          releaseOffered(targets[nextDrop]);
           released = true;
-          spawnBall(targets[nextDrop]);
-        }
-        if (opened) {
-          if (!released) {
-            released = true;
-            spawnBall(targets[nextDrop]);
-          }
-          finishBlend();
           dropPhase = "show";
           modeSteps = 0;
         }
@@ -742,15 +809,6 @@
         showDog(doggoReel.hugOpen.length ? "hugOpen" : "hugHold", 0);
         modeSteps += 1;
         if (modeSteps >= HUG_OPEN_STEPS) finishGift();
-        return;
-      }
-      if (dropPhase === "shut") {
-        if (advanceBlend()) {
-          finishBlend();
-          dropPhase = "hold";
-          modeSteps = 0;
-          released = false;
-        }
         return;
       }
       if (dropPhase === "sit") {
