@@ -2348,6 +2348,9 @@
     let tickTimer = null;
     let guessDraftDirty = false;
     let guestNameDraftDirty = false;
+    let joinCodeDraftDirty = false;
+    let joinConfirmed = false;
+    let joinCodeRevision = 0;
     let lastPlayPhase = 'idle';
     const ILLEGAL_GUESS_MESSAGE = "Not a word. You can't submit that.";
     let blockedIllegalGuess = '';
@@ -2410,7 +2413,7 @@
         els.playRound.hidden = true;
         els.playStats.hidden = false;
         renderScramblePanel(state);
-        if (justEnteredBingo && canJoinGame() && !isViewerJoined(state)) {
+        if (joinConfirmed && justEnteredBingo && canJoinGame() && !isViewerJoined(state)) {
           joinGame()
             .then((payload) => {
               if (!getAuthToken()) {
@@ -2491,7 +2494,7 @@
     async function maybeAutoAdvanceOnRoundStart(state, previousPhase) {
       const phase = state.phase || 'idle';
       if (previousPhase !== 'idle' || !isLiveRound(phase)) return;
-      if (canJoinGame() && !isViewerJoined(state)) {
+      if (joinConfirmed && canJoinGame() && !isViewerJoined(state)) {
         try {
           const payload = await joinGame();
           if (!getAuthToken()) {
@@ -3088,12 +3091,14 @@
         return;
       }
       TypeoEvent.applyJoinCode(joinCode);
+      joinConfirmed = true;
       try {
         await fetchPublicState();
         const payload = await joinGame();
         renderPublicState(payload.publicState);
         setMessage(`${prefixMessage} Joined the game.`, 'success');
       } catch (error) {
+        joinConfirmed = false;
         renderPublicState(currentState || { phase: 'idle' });
         setMessage(`${prefixMessage} Tap Join game when ready.`, 'success');
       }
@@ -3173,6 +3178,7 @@
         setMessage('Enter a display name first.', 'error');
         return;
       }
+      joinConfirmed = true;
       els.guestJoinBtn.disabled = true;
       try {
         storeGuestDisplayName(displayName);
@@ -3182,6 +3188,7 @@
         renderPublicState(payload.publicState);
         setMessage('You joined the game and appear on the venue display.', 'success');
       } catch (error) {
+        joinConfirmed = false;
         setMessage(error.message || 'Could not join the game.', 'error');
       } finally {
         els.guestJoinBtn.disabled = false;
@@ -4693,6 +4700,14 @@
         return;
       }
 
+      const joinCode = activeJoinCode();
+      if (!joinCode) {
+        setMessage('Enter the game code from the venue screen.', 'error');
+        els.joinCodeInput?.focus();
+        return;
+      }
+      TypeoEvent.applyJoinCode(joinCode);
+      joinConfirmed = true;
       els.lobbyToggle.disabled = true;
       try {
         const payload = await joinGame();
@@ -4702,6 +4717,7 @@
         setMessage('You joined the game and appear on the venue display.', 'success');
         renderPublicState(payload.publicState);
       } catch (error) {
+        joinConfirmed = false;
         setMessage(error.message || 'Could not join the game.', 'error');
         updateLobbyButtons();
       } finally {
@@ -4735,6 +4751,7 @@
           throw new Error(payload.error || 'Could not leave the game.');
         }
         clearPlayerToken();
+        joinConfirmed = false;
         if (!authToken) {
           accountUsername = getGuestDisplayName();
           guestNameDraftDirty = false;
@@ -4770,18 +4787,67 @@
       }
     }
 
-    function activeJoinCode() {
-      const typed = els.joinCodeInput?.value.trim().toLowerCase() || '';
-      if (typed && TypeoEvent.isJoinCodeFormat(typed) && typed !== TypeoEvent.DEFAULT_EVENT_CODE) {
-        return typed;
-      }
-      // Prefer stored code over a stale URL leftover when the field is empty.
+    function typedJoinCode() {
+      return String(els.joinCodeInput?.value || '').trim().toLowerCase();
+    }
+
+    function storedPlayableJoinCode() {
       const stored = TypeoEvent.storedJoinCode();
-      if (stored && stored !== TypeoEvent.DEFAULT_EVENT_CODE) {
-        return stored;
+      if (!stored || stored === TypeoEvent.DEFAULT_EVENT_CODE) return '';
+      return TypeoEvent.isJoinCodeFormat(stored) ? stored : '';
+    }
+
+    function activeJoinCode() {
+      const typed = typedJoinCode();
+      const typedReady = typed
+        && TypeoEvent.isJoinCodeFormat(typed)
+        && typed !== TypeoEvent.DEFAULT_EVENT_CODE;
+      if (joinCodeDraftDirty) {
+        return typedReady ? typed : '';
       }
-      const current = TypeoEvent.current();
-      return current !== TypeoEvent.DEFAULT_EVENT_CODE ? current : '';
+      if (typedReady) return typed;
+      return storedPlayableJoinCode();
+    }
+
+    async function adoptJoinCodeFromField() {
+      const revision = ++joinCodeRevision;
+      const typedAtStart = typedJoinCode();
+      const storedCode = storedPlayableJoinCode();
+      if (typedAtStart === storedCode) return;
+      joinCodeDraftDirty = true;
+      joinConfirmed = false;
+      if (isViewerJoined()) {
+        try {
+          await leaveLobby({ silent: true });
+        } catch (_error) {
+          clearPlayerToken();
+        }
+      } else {
+        clearPlayerToken();
+      }
+      if (revision !== joinCodeRevision) return;
+      const typed = typedJoinCode();
+      if (!typed) {
+        TypeoEvent.forgetJoinCode();
+        joinCodeDraftDirty = false;
+        return;
+      }
+      if (
+        typed.length === 5
+        && TypeoEvent.isJoinCodeFormat(typed)
+        && typed !== TypeoEvent.DEFAULT_EVENT_CODE
+      ) {
+        TypeoEvent.applyJoinCode(typed);
+        joinCodeDraftDirty = false;
+        try {
+          await fetchPublicState();
+          if (revision !== joinCodeRevision) return;
+          setMessage(`Game code set to ${typed.toUpperCase()}. Tap Join game when ready.`, 'success');
+        } catch (error) {
+          if (revision !== joinCodeRevision) return;
+          setMessage(error.message || 'Could not load that game.', 'error');
+        }
+      }
     }
 
     function publicStateUrl() {
@@ -5056,25 +5122,11 @@
       if (rawLetters.length > 5) {
         els.joinCodeInput.value = '';
         setMessage('That looked like a login autofill — type the 5-letter code from the venue screen.', 'error');
+        adoptJoinCodeFromField().catch(() => {});
         return;
       }
       els.joinCodeInput.value = rawLetters.slice(0, 5).toUpperCase();
-    });
-    els.joinCodeInput?.addEventListener('change', async () => {
-      const joinCode = activeJoinCode();
-      if (!joinCode) return;
-      const previous = TypeoEvent.storedJoinCode();
-      TypeoEvent.applyJoinCode(joinCode);
-      // Switching games — drop the old session token so re-join is clean.
-      if (previous && previous !== joinCode) {
-        clearPlayerToken();
-      }
-      try {
-        await fetchPublicState();
-        setMessage(`Game code set to ${joinCode.toUpperCase()}. Tap Join game when ready.`, 'success');
-      } catch (error) {
-        setMessage(error.message || 'Could not load game state.', 'error');
-      }
+      adoptJoinCodeFromField().catch(() => {});
     });
 
     async function bootPlayerPage() {
@@ -5091,6 +5143,16 @@
       fillGuestNameIfUntouched();
       offerSharedName().catch(() => {});
 
+      if (getPlayerToken()) {
+        try {
+          await leaveLobby({ silent: true });
+        } catch (_error) {
+          clearPlayerToken();
+        }
+      }
+      clearPlayerToken();
+      joinConfirmed = false;
+
       const joinCode = activeJoinCode();
       if (!joinCode) {
         els.joinCodeInput?.focus();
@@ -5104,18 +5166,6 @@
         await fetchPublicState();
       } catch (err) {
         setMessage(err.message || 'Could not load game state.', 'error');
-      }
-
-      if (canJoinGame() && !isViewerJoined(currentState)) {
-        try {
-          const payload = await joinGame();
-          if (!getAuthToken()) {
-            setAuthMode('signed-in', { playerMode: 'guest' });
-          }
-          renderPublicState(payload.publicState);
-        } catch (error) {
-          setMessage(error.message || 'Tap Join game when ready.', 'error');
-        }
       }
 
       maybeFocusNameField(currentState?.phase);

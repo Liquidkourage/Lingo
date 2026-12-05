@@ -25,6 +25,15 @@
     return "";
   }
 
+  function forgetJoinCode() {
+    try {
+      global.localStorage.removeItem(STORAGE_KEY);
+      global.localStorage.removeItem(LEGACY_STORAGE_KEY);
+    } catch (_error) {
+      // Ignore storage failures.
+    }
+  }
+
   function rememberJoinCode(code) {
     const normalized = normalizeJoinCode(code);
     if (!normalized || normalized === DEFAULT_EVENT_CODE) {
@@ -124,6 +133,7 @@
     applyJoinCode,
     current: currentEventCode,
     eventJson,
+    forgetJoinCode,
     formatJoinCodeDisplay,
     hasExplicitJoinCode,
     isJoinCodeFormat,
