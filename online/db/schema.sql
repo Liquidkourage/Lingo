@@ -199,6 +199,7 @@ create unique index if not exists idx_users_email_lower
   on users (lower(email))
   where email <> '';
 
+alter table players add column if not exists away_at timestamptz;
 alter table players add column if not exists client_id text;
 create unique index if not exists idx_players_session_client
   on players (session_id, client_id)

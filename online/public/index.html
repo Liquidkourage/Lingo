@@ -4672,7 +4672,7 @@
         // Stale token still on device: show Join game, do not freeze the panel.
         setAuthMode('signed-in', { playerMode: 'guest' });
       } else if (!IS_DEMO) {
-        if (getPlayerToken() && !isViewerJoined(state)) {
+        if (getPlayerToken() && !isViewerJoined(state) && viewer && viewer.seatHeld === false) {
           clearPlayerToken();
         }
         setAuthMode('signed-out');
@@ -4783,7 +4783,6 @@
         if (!response.ok || !payload.ok) {
           throw new Error(payload.error || 'Could not leave the game.');
         }
-        clearPlayerToken();
         joinConfirmed = false;
         if (!authToken) {
           accountUsername = getGuestDisplayName();
@@ -5182,16 +5181,6 @@
 
       fillGuestNameIfUntouched();
       offerSharedName().catch(() => {});
-
-      if (getPlayerToken()) {
-        try {
-          await leaveLobby({ silent: true });
-        } catch (_error) {
-          clearPlayerToken();
-        }
-      }
-      clearPlayerToken();
-      joinConfirmed = false;
 
       const joinCode = activeJoinCode();
       if (!joinCode) {

@@ -851,6 +851,14 @@ async function upsertLobbyPlayerForUser(sessionId, user, client = pool, clientId
 
   const existingByUser = await getPlayerByUserId(sessionId, userId, client);
   if (existingByUser) {
+    const revived = await client.query(
+      `update players
+       set away_at = null,
+           updated_at = now()
+       where id = $1
+       returning *`,
+      [existingByUser.id],
+    );
     if (cid) {
       await client.query(
         `delete from players
@@ -863,7 +871,7 @@ async function upsertLobbyPlayerForUser(sessionId, user, client = pool, clientId
     }
     await assignSeatClientId(sessionId, existingByUser.id, cid, client);
     await playerAccounts.recordShowJoin(client, userId, sessionId);
-    return ensurePlayerToken(existingByUser, client);
+    return ensurePlayerToken(revived.rows[0], client);
   }
 
   if (cid) {
@@ -872,6 +880,7 @@ async function upsertLobbyPlayerForUser(sessionId, user, client = pool, clientId
       const updated = await client.query(
         `update players
          set user_id = $1,
+             away_at = null,
              updated_at = now()
          where id = $2
          returning *`,
@@ -1413,7 +1422,7 @@ function endCurrentWordPatch() {
 
 async function hasPlayersWhoCanStillGuess(state, client = pool) {
   const players = await listPlayers(state.session_id, client);
-  return players.some((player) => !player.solvedCurrentWord);
+  return players.some((player) => !player.away && !player.solvedCurrentWord);
 }
 
 function newPlayerToken() {
@@ -1490,6 +1499,7 @@ async function claimGuestSeat(sessionId, displayName, existing, client, clientId
     `update players
      set display_name = $1,
          normalized_display_name = $2,
+         away_at = null,
          updated_at = now()
      where id = $3
      returning *`,
@@ -1526,6 +1536,19 @@ async function upsertLobbyPlayer(sessionId, displayName, playerToken, client = p
     [sessionId, normalized],
   );
   if (existingByName.rows.length) {
+    const parked = await client.query(
+      `select *
+       from players
+       where id = $1`,
+      [existingByName.rows[0].id],
+    );
+    const row = parked.rows[0];
+    if (row?.away_at && !row.user_id) {
+      return claimGuestSeat(sessionId, displayName, row, client, cid);
+    }
+    if (row?.away_at && row.user_id) {
+      throw new Error("This phone is already in the game on an account. Log in to rejoin.");
+    }
     throw new Error("That name is already taken.");
   }
 
@@ -1578,7 +1601,7 @@ async function playerHasPerfectSolveForRound(state, player, client = pool) {
 }
 
 async function allActivePlayersSubmitted(state, client = pool) {
-  const players = await listPlayers(state.session_id, client);
+  const players = (await listPlayers(state.session_id, client)).filter((player) => !player.away);
   const round = Number(state.round_number || 0);
   const awaiting = [];
   for (const player of players) {
@@ -1715,8 +1738,12 @@ async function syncPublicWordHints(state, client = pool) {
     || (phase === "guessing" && allSubmittedGraceExpired(state));
 
   if (canExpand) {
-    const players = await listPlayers(state.session_id, client);
     const round = Number(state.round_number || 0);
+    // A locked guess still counts after someone steps away. An empty away
+    // seat must not veto the room's letter agreement.
+    const players = (await listPlayers(state.session_id, client)).filter((player) => (
+      !player.away || (Number(player.roundNumber) === round && !!player.currentGuess)
+    ));
     const awaiting = players.filter((player) => !player.solvedCurrentWord);
     const cohort = awaiting.length
       ? awaiting
@@ -2225,43 +2252,38 @@ async function buildViewerContext(displayName, playerToken, state, client = pool
 
   let player = null;
   let sessionValid = false;
+  let seatHeld = false;
+  const rememberSeat = (row) => {
+    if (!row) return;
+    seatHeld = true;
+    if (row.away_at) return;
+    player = {
+      id: row.id,
+      displayName: row.display_name,
+      normalizedDisplayName: row.normalized_display_name,
+      currentGuess: row.current_guess,
+      roundNumber: row.round_number,
+      balls: Number(row.balls || 0),
+      solvedCurrentWord: Boolean(row.solved_current_word),
+    };
+    sessionValid = true;
+  };
   if (authToken) {
     accountUser = await getUserByAuthToken(authToken, client);
     if (accountUser) {
-      const row = await getPlayerByUserId(state.session_id, accountUser.id, client);
-      if (row) {
-        player = {
-          id: row.id,
-          displayName: row.display_name,
-          normalizedDisplayName: row.normalized_display_name,
-          currentGuess: row.current_guess,
-          roundNumber: row.round_number,
-          balls: Number(row.balls || 0),
-          solvedCurrentWord: Boolean(row.solved_current_word),
-        };
-        sessionValid = true;
-      }
+      rememberSeat(await getPlayerByUserId(state.session_id, accountUser.id, client));
     }
   }
-  if (!player && token) {
-    const row = await getPlayerByToken(state.session_id, token, client);
-    if (row) {
-      player = {
-        id: row.id,
-        displayName: row.display_name,
-        normalizedDisplayName: row.normalized_display_name,
-        currentGuess: row.current_guess,
-        roundNumber: row.round_number,
-        balls: Number(row.balls || 0),
-        solvedCurrentWord: Boolean(row.solved_current_word),
-      };
-      sessionValid = true;
-    }
+  if (!seatHeld && token) {
+    rememberSeat(await getPlayerByToken(state.session_id, token, client));
   }
 
   if (!player && normalized) {
     const players = await listPlayers(state.session_id, client);
-    player = findPlayerByDisplayName(players, normalized);
+    const named = findPlayerByDisplayName(players, normalized);
+    if (named && !named.away) {
+      player = named;
+    }
   }
 
   if (!token && !normalized && !accountUser) return null;
@@ -2272,6 +2294,7 @@ async function buildViewerContext(displayName, playerToken, state, client = pool
     return {
       found: false,
       sessionValid: false,
+      seatHeld,
       accountSignedIn: Boolean(accountUser),
       accountUsername: accountUser ? userProfileDisplayName(accountUser) : "",
       displayName: accountUser ? userProfileDisplayName(accountUser) : normalized,
@@ -2324,6 +2347,7 @@ async function buildViewerContext(displayName, playerToken, state, client = pool
   return {
     found: true,
     sessionValid,
+    seatHeld,
     accountSignedIn: Boolean(accountUser),
     accountUsername: accountUser ? userProfileDisplayName(accountUser) : "",
     displayName: player.displayName,
@@ -2509,7 +2533,7 @@ function summarizeBingoPlayerStatuses(statuses) {
 }
 
 async function listBingoPlayerStatuses(sessionId, bingoRow, client = pool) {
-  const players = await listPlayers(sessionId, client);
+  const players = (await listPlayers(sessionId, client)).filter((player) => !player.away);
   return players.map((player) => ({
     playerId: Number(player.id),
     displayName: player.displayName,
@@ -2867,6 +2891,7 @@ async function listPlayers(sessionId, client = pool) {
     submissionCount: Number(row.submission_count || 0),
     balls: Number(row.balls || 0),
     solvedCurrentWord: Boolean(row.solved_current_word),
+    away: Boolean(row.away_at),
     userId: row.user_id ? Number(row.user_id) : null,
   }));
 }
@@ -2883,7 +2908,8 @@ async function getPublicMetrics(sessionId, roundNumber, client = pool) {
            )
        )::int as submitted_this_round
      from players
-     where session_id = $1`,
+     where session_id = $1
+       and away_at is null`,
     [sessionId, roundNumber]
   );
 
@@ -2965,7 +2991,7 @@ async function applyRevealResultsScoring(state, client) {
     ballsRemaining -= multiplier;
   }
 
-  const refreshedPlayers = await listPlayers(state.session_id, client);
+  const refreshedPlayers = (await listPlayers(state.session_id, client)).filter((player) => !player.away);
   const everyoneSolved = refreshedPlayers.length > 0
     && refreshedPlayers.every((player) => player.solvedCurrentWord);
 
@@ -3101,7 +3127,7 @@ async function loadDisplayPlayerSubmissionContext(state, client = pool) {
 }
 
 async function getPublicDisplayPlayers(state, client = pool) {
-  const players = await listPlayers(state.session_id, client);
+  const players = (await listPlayers(state.session_id, client)).filter((player) => !player.away);
   const { windowSubmissions } = await loadDisplayPlayerSubmissionContext(state, client);
   return Promise.all(players.map((player) => serializePublicDisplayPlayer(player, state, client, {
     windowSubmission: windowSubmissions.get(Number(player.id)) || null,
@@ -3718,6 +3744,9 @@ app.post("/api/public/host-message", async (req, res) => {
         throw new Error("Join the game on this device before messaging the host.");
       }
     }
+    if (player.away_at) {
+      throw new Error("Join the game first.");
+    }
     await insertHostMessage(state.session_id, player.display_name, message, client);
     await client.query("commit");
     flushLiveNotify(client);
@@ -3753,7 +3782,9 @@ app.post("/api/public/leave", async (req, res) => {
       }
     }
     await client.query(
-      `delete from players
+      `update players
+       set away_at = now(),
+           updated_at = now()
        where id = $1
          and session_id = $2`,
       [player.id, state.session_id],
@@ -3764,7 +3795,13 @@ app.post("/api/public/leave", async (req, res) => {
     const nextState = await maybeAdvanceTimedPhase();
     res.json({
       ok: true,
-      publicState: await buildPublicStatePayload(nextState, displayName, "", pool, { authToken }),
+      publicState: await buildPublicStatePayload(
+        nextState,
+        player.display_name,
+        player.player_token,
+        pool,
+        { authToken },
+      ),
     });
   } catch (error) {
     await client.query("rollback");
@@ -3826,6 +3863,9 @@ app.post("/api/public/submit-guess", async (req, res) => {
       : await getPlayerByToken(state.session_id, playerToken, client);
     if (!playerRow) {
       throw new Error("Player session not found. Re-join the game.");
+    }
+    if (playerRow.away_at) {
+      throw new Error("Join the game first.");
     }
     if (displayName
       && normalizePlayerKey(displayName) !== playerRow.normalized_display_name) {
@@ -3990,7 +4030,7 @@ app.get("/api/admin/state", requireAdmin, async (_req, res) => {
 app.get("/api/admin/players", requireAdmin, async (_req, res) => {
   try {
     const state = await getState();
-    const players = await listPlayers(state.session_id);
+    const players = (await listPlayers(state.session_id)).filter((player) => !player.away);
     const bingoRow = state.mode === "bingo"
       ? await getLatestBingoGameForSession(state.session_id)
       : null;
@@ -5036,7 +5076,7 @@ app.get("/api/bingo/player-state", async (req, res) => {
     }
 
     const playerRow = await getPlayerByToken(row.session_id, playerToken);
-    if (!playerRow) {
+    if (!playerRow || playerRow.away_at) {
       res.status(404).json({ ok: false, error: "Join the TYPE-O game on this device first." });
       return;
     }
@@ -5106,7 +5146,7 @@ app.post("/api/bingo/claim", async (req, res) => {
     }
 
     const playerRow = await getPlayerByToken(row.session_id, playerToken, client);
-    if (!playerRow) {
+    if (!playerRow || playerRow.away_at) {
       throw new Error("Join the TYPE-O game on this device first.");
     }
 
