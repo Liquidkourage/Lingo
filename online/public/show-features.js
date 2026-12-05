@@ -102,13 +102,14 @@
   const WILLO_FOOT_Y = 210 * WILLO_SCALE;
   const WILLO_MOUTH_X = 258 * WILLO_SCALE;
   const WILLO_MOUTH_Y = 176 * WILLO_SCALE;
-  const WILLO_FRAME_MS = 45;
-  const WILLO_WALK_SPEED = 520;
+  const WILLO_DROP_FRAME_MS = 22;
+  const WILLO_DROP_PLAY_END = 18;
+  const WILLO_WALK_SPEED = 1200;
+  const WILLO_STRIDE = 140;
   const WILLO_GRAVITY = 1100 * WILLO_SCALE;
   const WILLO_BALL_W = 31 * WILLO_SCALE;
   const WILLO_BALL_H = 30 * WILLO_SCALE;
   const WILLO_DROP_START = 10;
-  const WILLO_DROP_END = 39;
   const WILLO_RELEASE_FRAME = 16;
   const WILLO_ATLAS = {
     full: "/assets/willo/willo-atlas.png?v=1",
@@ -223,14 +224,14 @@
     let finished = false;
     let mode = "carry";
     let modeTime = 0;
-    let carryTime = 0;
-    let emptyTime = 0;
     let emptySince = 0;
     let nextDrop = 0;
     let released = false;
     let footX = -WILLO_W * 0.4;
+    const walkOrigin = footX;
+    const walkFramePx = WILLO_STRIDE / 10;
     let lastNow = performance.now();
-    const dropFrames = WILLO_DROP_END - WILLO_DROP_START + 1;
+    const dropFrames = WILLO_DROP_PLAY_END - WILLO_DROP_START + 1;
     const safety = window.setTimeout(finish, reduced ? 1600 : 4000 + targets.length * 1800);
 
     function releaseFootX(spot) {
@@ -357,9 +358,9 @@
       }
 
       if (mode === "drop") {
-        const prevLocal = Math.floor(modeTime / WILLO_FRAME_MS);
+        const prevLocal = Math.floor(modeTime / WILLO_DROP_FRAME_MS);
         modeTime += dt;
-        const local = Math.min(dropFrames - 1, Math.floor(modeTime / WILLO_FRAME_MS));
+        const local = Math.min(dropFrames - 1, Math.floor(modeTime / WILLO_DROP_FRAME_MS));
         const prevAbs = WILLO_DROP_START + Math.min(dropFrames - 1, prevLocal);
         const abs = WILLO_DROP_START + local;
         if (!released && prevAbs < WILLO_RELEASE_FRAME && abs >= WILLO_RELEASE_FRAME) {
@@ -367,7 +368,7 @@
           spawnBall(targets[nextDrop]);
         }
         drawSprite("full", abs);
-        if (modeTime >= dropFrames * WILLO_FRAME_MS) {
+        if (modeTime >= dropFrames * WILLO_DROP_FRAME_MS) {
           nextDrop += 1;
           if (nextDrop >= targets.length) {
             mode = "empty";
@@ -377,11 +378,11 @@
           }
         }
       } else if (mode === "carry") {
-        carryTime += dt;
-        drawSprite("carry", Math.floor(carryTime / WILLO_FRAME_MS) % 10);
+        const step = Math.floor((footX - walkOrigin) / walkFramePx);
+        drawSprite("carry", ((step % 10) + 10) % 10);
       } else {
-        emptyTime += dt;
-        drawSprite("walk", Math.floor(emptyTime / WILLO_FRAME_MS) % 10);
+        const step = Math.floor((footX - walkOrigin) / walkFramePx);
+        drawSprite("walk", ((step % 10) + 10) % 10);
         const settled = loose.every((ball) => ball.landed);
         if (footX > 1980 && settled && now - emptySince > 400) {
           finish();
