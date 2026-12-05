@@ -218,6 +218,13 @@
   animation: willo-cross var(--willo-walk, 3.8s) linear forwards;
 }
 
+.ballsplosion-overlay.is-chasing .willo-walk {
+  top: 0;
+  z-index: 4;
+  animation: none;
+  transform-origin: 82% 100%;
+}
+
 .ballsplosion-overlay.is-reduced .willo-walk {
   animation: none;
   transform: translate3d(calc((1920px - var(--willo-width, 780px)) / 2), 0, 0);
@@ -233,7 +240,7 @@
   inset: 0;
 }
 
-.ballsplosion-overlay.is-active:not(.is-reduced) .willo-bob {
+.ballsplosion-overlay.is-active:not(.is-reduced):not(.is-chasing) .willo-bob {
   animation: willo-bob 0.32s ease-in-out infinite;
 }
 
@@ -263,6 +270,11 @@
   animation: willo-step-b 0.34s steps(1, end) infinite;
 }
 
+.ballsplosion-overlay.is-chasing:not(.is-reduced) .willo-stride.is-a,
+.ballsplosion-overlay.is-chasing:not(.is-reduced) .willo-stride.is-b {
+  animation-duration: 0.14s;
+}
+
 @keyframes willo-step-a {
   0%, 49% { opacity: 1; }
   50%, 100% { opacity: 0; }
@@ -273,35 +285,41 @@
   50%, 100% { opacity: 1; }
 }
 
-.ballsplosion-ball {
+.chase-ball {
   position: absolute;
+  left: 0;
+  top: 0;
   z-index: 5;
-  width: 62px;
-  height: 62px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   border: 3px solid rgba(255, 255, 255, 0.92);
   background: radial-gradient(circle at 32% 30%, #fff 0%, #ffcc00 42%, #c8961a 100%);
-  box-shadow: 0 0 16px rgba(255, 204, 0, 0.8);
+  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.28), 0 0 14px rgba(255, 204, 0, 0.75);
   opacity: 0;
 }
 
-.ballsplosion-overlay.is-active .ballsplosion-ball {
-  animation: ballsplosion-fly 0.72s cubic-bezier(0.15, 0.7, 0.3, 1) forwards;
+.player-card.is-ball-catch {
+  outline: 3px solid #ffcc00;
+  outline-offset: -3px;
 }
 
-@keyframes ballsplosion-fly {
-  0% {
-    opacity: 1;
-    transform: translate(-50%, -40%) scale(0.45);
-  }
-  22% {
-    opacity: 1;
-    transform: translate(calc(-50% + var(--dx) * 0.18), calc(-50% - 24px)) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.78);
-  }
+.chase-land {
+  position: absolute;
+  z-index: 3;
+  width: 72px;
+  height: 72px;
+  margin: -36px 0 0 -36px;
+  border-radius: 50%;
+  border: 3px solid #ffe14a;
+  box-shadow: 0 0 18px rgba(255, 204, 0, 0.9);
+  pointer-events: none;
+  animation: chase-land-pop 0.7s ease forwards;
+}
+
+@keyframes chase-land-pop {
+  from { opacity: 1; transform: scale(0.4); }
+  to { opacity: 0; transform: scale(1.7); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -309,7 +327,7 @@
   .ballsplosion-overlay.is-active .willo-bob,
   .ballsplosion-overlay.is-active .willo-stride,
   .ballsplosion-overlay.is-active .willo-banner,
-  .ballsplosion-overlay.is-active .ballsplosion-ball {
+  .ballsplosion-overlay.is-active .chase-ball {
     animation: none;
   }
 
