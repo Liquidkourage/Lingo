@@ -177,6 +177,7 @@
       transform-origin: center center;
       container-type: size;
       color: #ffffff;
+      pointer-events: none;
     }
 
     .stage-bg-wrap {
@@ -4678,125 +4679,6 @@
       color: rgba(200, 225, 255, 0.88);
     }
 
-    .display-chooser {
-      position: absolute;
-      inset: 0;
-      z-index: 70;
-      display: grid;
-      place-items: center;
-      padding: 48px;
-      background:
-        radial-gradient(ellipse 80% 60% at 50% 40%, rgba(0, 40, 100, 0.94) 0%, rgba(0, 8, 22, 0.98) 70%),
-        rgba(0, 4, 12, 0.92);
-    }
-
-    .display-chooser[hidden] {
-      display: none !important;
-    }
-
-    .display-chooser-card {
-      width: min(920px, 100%);
-      display: grid;
-      justify-items: center;
-      gap: 14px;
-      padding: 36px 42px 32px;
-      border-radius: 18px;
-      border: 2px solid rgba(255, 210, 60, 0.55);
-      background: linear-gradient(180deg, rgba(0, 28, 68, 0.96) 0%, rgba(0, 10, 32, 0.98) 100%);
-      box-shadow:
-        0 0 48px rgba(0, 130, 255, 0.35),
-        0 0 32px rgba(255, 190, 50, 0.15);
-      text-align: center;
-    }
-
-    .display-chooser-kicker {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 800;
-      letter-spacing: 0.22em;
-      text-transform: uppercase;
-      color: rgba(255, 220, 120, 0.92);
-    }
-
-    .display-chooser-title {
-      margin: 0;
-      font-size: 42px;
-      font-weight: 900;
-      letter-spacing: 0.04em;
-      color: #fff8e8;
-    }
-
-    .display-chooser-note,
-    .display-chooser-or {
-      margin: 0;
-      max-width: 34em;
-      font-size: 22px;
-      line-height: 1.35;
-      color: rgba(210, 228, 255, 0.9);
-    }
-
-    .display-chooser-code {
-      width: min(100%, 420px);
-      min-height: 84px;
-      border-radius: 12px;
-      border: 2px solid rgba(255, 204, 0, 0.8);
-      background: rgba(0, 8, 24, 0.9);
-      color: #ffe566;
-      font: 900 48px/1 ui-sans-serif, system-ui, sans-serif;
-      letter-spacing: 0.28em;
-      text-align: center;
-      text-transform: uppercase;
-    }
-
-    .display-chooser-actions {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 12px;
-    }
-
-    .display-chooser-actions button {
-      min-height: 52px;
-      min-width: 44px;
-      padding: 0 18px;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 220, 120, 0.45);
-      background: rgba(8, 24, 58, 0.95);
-      color: #fff6d8;
-      font-size: 18px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-
-    .display-chooser-actions button.is-primary {
-      background: #1f8f4e;
-      border-color: #b6f5cf;
-      color: #f4fff8;
-    }
-
-    .display-chooser-error {
-      margin: 0;
-      min-height: 1.2em;
-      font-size: 20px;
-      font-weight: 700;
-      color: #ffb4b4;
-    }
-
-    .display-change-code {
-      pointer-events: auto;
-      min-height: 0;
-      padding: 0.12em 0.5em;
-      border-radius: 0.25em;
-      border: 1px solid rgba(255, 220, 120, 0.45);
-      background: rgba(8, 24, 58, 0.95);
-      color: #fff6d8;
-      font-size: 0.34em;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      cursor: pointer;
-    }
-
     .kiosk-hint {
       position: absolute;
       left: 50%;
@@ -5612,22 +5494,6 @@
         />
       </div>
 
-      <div class="display-chooser" id="displayChooser" hidden>
-        <form class="display-chooser-card" id="displayChooserForm">
-          <p class="display-chooser-kicker">This screen</p>
-          <h2 class="display-chooser-title">Which game is this?</h2>
-          <p class="display-chooser-note">The game code is set on the host. Type it here to show that game.</p>
-          <input id="displayCodeInput" class="display-chooser-code" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Game code" />
-          <div class="display-chooser-actions">
-            <button class="is-primary" type="submit">Show this game</button>
-            <button type="button" id="displayMintBtn">Make a code on this screen</button>
-            <button type="button" id="displayChooserCancel" hidden>Keep this screen</button>
-          </div>
-          <p class="display-chooser-or">A code made here is what the host types and presses Pair.</p>
-          <p class="display-chooser-error" id="displayChooserError" hidden></p>
-        </form>
-      </div>
-
       <div class="standby-slate" id="standbySlate" hidden aria-live="polite">
         <div class="standby-slate-inner">
           <p class="standby-kicker"><span class="brand-typeo"><span class="brand-typeo-type">TYPE</span><span class="brand-typeo-hyphen">-</span><span class="brand-typeo-o">O</span></span></p>
@@ -5705,7 +5571,6 @@
             <div class="live-join-dock" id="liveJoinDock" aria-label="How to join">
               <p class="live-join-label">Join code</p>
               <p class="live-join-code" id="liveJoinCode">—————</p>
-              <button type="button" class="display-change-code" id="liveChangeCode">Change</button>
               <div class="live-join-qr-shell">
                 <img class="live-join-qr" id="liveJoinQr" width="160" height="160" alt="" />
               </div>
@@ -5776,7 +5641,6 @@
               <div class="idle-join-wrap" id="idleJoinWrap" hidden>
                 <span class="idle-join-label">Join code</span>
                 <span class="idle-join-code" id="idleJoinCode"></span>
-                <button type="button" class="display-change-code" id="idleChangeCode">Change</button>
               </div>
               <p class="stage-byline">Presented by Liquid Kourage Entertainment</p>
             </div>
@@ -5862,14 +5726,6 @@
       lobbyPagerLabel: document.getElementById("lobbyPagerLabel"),
       standbySlate: document.getElementById("standbySlate"),
       standbyMessage: document.getElementById("standbyMessage"),
-      displayChooser: document.getElementById("displayChooser"),
-      displayChooserForm: document.getElementById("displayChooserForm"),
-      displayCodeInput: document.getElementById("displayCodeInput"),
-      displayMintBtn: document.getElementById("displayMintBtn"),
-      displayChooserCancel: document.getElementById("displayChooserCancel"),
-      displayChooserError: document.getElementById("displayChooserError"),
-      idleChangeCode: document.getElementById("idleChangeCode"),
-      liveChangeCode: document.getElementById("liveChangeCode"),
       kioskHint: document.getElementById("kioskHint"),
       viewport: document.querySelector(".viewport"),
       wordClue: document.getElementById("wordClue"),
@@ -6791,25 +6647,6 @@
       }
     }
 
-    function showDisplayChooser(message) {
-      setStandby(false);
-      if (!els.displayChooser) return;
-      els.displayChooser.hidden = false;
-      const saved = savedDisplayCode();
-      if (els.displayChooserCancel) els.displayChooserCancel.hidden = !saved;
-      if (els.displayCodeInput && !els.displayCodeInput.value && saved) {
-        els.displayCodeInput.value = saved.toUpperCase();
-      }
-      if (els.displayChooserError) {
-        els.displayChooserError.hidden = !message;
-        els.displayChooserError.textContent = message || "";
-      }
-    }
-
-    function hideDisplayChooser() {
-      if (els.displayChooser) els.displayChooser.hidden = true;
-    }
-
     async function requestDisplayRoom(body) {
       const response = await fetch("/api/public/display-room", {
         method: "POST",
@@ -6849,12 +6686,14 @@
       });
     }
 
-    async function showGameOnThisScreen(body) {
-      await requestDisplayRoom(body);
-      hideDisplayChooser();
-      setStandby(false);
-      await fetchPublicState();
-      startDisplayLive();
+    async function claimDisplayRoom() {
+      const saved = savedDisplayCode();
+      try {
+        await requestDisplayRoom(saved ? { eventCode: saved } : {});
+      } catch (error) {
+        if (!saved) throw error;
+        await requestDisplayRoom({});
+      }
     }
 
     function lobbyHeaderParts(pageInfo) {
@@ -8832,8 +8671,6 @@
 
       if (IS_DEMO) {
         displayShellReady = true;
-        if (els.idleChangeCode) els.idleChangeCode.hidden = true;
-        if (els.liveChangeCode) els.liveChangeCode.hidden = true;
         renderState(buildDemoState());
         initKioskMode();
         return;
@@ -8841,46 +8678,15 @@
 
       setStandby(true, "Loading display…");
       await prepareDisplayShell();
+      setStandby(true, "Connecting to the game server…");
 
-      const saved = savedDisplayCode();
-      if (!saved) {
-        setStandby(false);
-        showDisplayChooser();
-      } else {
-        setStandby(true, "Connecting to the game server…");
-        try {
-          await showGameOnThisScreen({ eventCode: saved });
-        } catch (error) {
-          showDisplayChooser(error.message || "Could not open that game.");
-        }
+      try {
+        await claimDisplayRoom();
+        await fetchPublicState();
+        startDisplayLive();
+      } catch (error) {
+        setStandby(true, error.message || "Connecting to the game server…");
       }
-
-      els.displayChooserForm?.addEventListener("submit", (event) => {
-        event.preventDefault();
-        const typed = String(els.displayCodeInput?.value || "").replace(/[^a-z]/gi, "").slice(0, 5).toLowerCase();
-        if (typed.length !== 5) {
-          showDisplayChooser("Type the 5-letter game code from the host.");
-          return;
-        }
-        showGameOnThisScreen({ eventCode: typed }).catch((error) => {
-          showDisplayChooser(error.message || "Could not open that game.");
-        });
-      });
-      els.displayCodeInput?.addEventListener("input", () => {
-        if (!els.displayCodeInput) return;
-        els.displayCodeInput.value = els.displayCodeInput.value.replace(/[^a-z]/gi, "").slice(0, 5).toUpperCase();
-      });
-      els.displayMintBtn?.addEventListener("click", () => {
-        showGameOnThisScreen({}).catch((error) => {
-          showDisplayChooser(error.message || "Could not make a code.");
-        });
-      });
-      els.displayChooserCancel?.addEventListener("click", () => {
-        hideDisplayChooser();
-      });
-      const openChooser = () => showDisplayChooser();
-      els.idleChangeCode?.addEventListener("click", openChooser);
-      els.liveChangeCode?.addEventListener("click", openChooser);
 
       initKioskMode();
     }
