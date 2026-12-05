@@ -93,7 +93,7 @@
     });
   }
 
-  const WILLO_W = 600;
+  const WILLO_W = 228;
   const WILLO_H = Math.round(WILLO_W * (670 / 1238));
   const BALL_SIZE = 46;
 
@@ -126,11 +126,18 @@
       })
       : [];
     const spots = cards.map((card) => {
+      const stageRect = stage.getBoundingClientRect();
+      const rect = card.getBoundingClientRect();
+      const sy = stageRect.height / 1080 || 1;
       const point = stagePoint(card, stage);
+      const top = (rect.top - stageRect.top) / sy;
+      const height = rect.height / sy;
       return {
         card,
         x: clampStage(48, 1872, point.x),
         y: clampStage(120, 1040, point.y),
+        top: clampStage(80, 1000, top),
+        landY: clampStage(140, 1040, top + height * 0.7),
       };
     });
     if (!spots.length) {
@@ -217,7 +224,7 @@
         el,
         card: target.card,
         x: target.x,
-        y: target.y,
+        y: target.landY || target.y,
         row: target.row || 0,
         born: false,
         landed: false,
@@ -229,7 +236,7 @@
     let finished = false;
     let poseName = "";
     const started = performance.now();
-    const slot = targets.length > 16 ? 300 : 380;
+    const slot = targets.length > 16 ? 480 : 560;
     const showMs = 160 + targets.length * slot + 700;
     const safety = window.setTimeout(finish, reduced ? 1600 : showMs + 1200);
 
@@ -266,19 +273,18 @@
       return { x: left + visualX * WILLO_W, y: top + localY * WILLO_H };
     }
 
-    function dock(spot, pose, face) {
-      const localX = pose === "drop" ? 0.91 : 0.89;
-      const localY = pose === "drop" ? 0.56 : 0.36;
-      const visualX = face > 0 ? localX : 1 - localX;
+    function dock(spot, face) {
+      const visualX = face > 0 ? 0.9 : 0.1;
+      const paw = Number.isFinite(spot.top) ? spot.top : spot.y - 90;
       return {
         left: spot.x - visualX * WILLO_W,
-        top: spot.y - 28 - localY * WILLO_H,
+        top: Math.max(4, paw - WILLO_H + 10),
       };
     }
 
     if (reduced) {
       setPose("drop");
-      const home = dock(targets[0] || { x: 960, y: 700 }, "drop", 1);
+      const home = dock(targets[0] || { x: 960, y: 700, top: 620 }, 1);
       walk.style.transform = `translate3d(${home.left}px, ${home.top}px, 0)`;
       balls.forEach((ball) => {
         ball.rotation = 12;
@@ -289,8 +295,8 @@
       return;
     }
 
-    const first = targets[0] || { x: 960, y: 780, row: 0 };
-    const intro = { x: first.x - 640, y: first.y, row: first.row };
+    const first = targets[0] || { x: 960, y: 780, top: 700, row: 0 };
+    const intro = { x: first.x - WILLO_W, y: first.y, top: first.top, row: first.row };
     let anchor = null;
 
     function tick(now) {
@@ -305,13 +311,13 @@
       const spot = targets[index];
       const prev = index === 0 ? intro : targets[index - 1];
       const face = spot.x >= prev.x ? 1 : -1;
-      const traveling = into < 0.62;
+      const traveling = into < 0.4;
       const pose = traveling ? "hop" : "drop";
-      const travel = traveling ? into / 0.62 : 1;
+      const travel = traveling ? into / 0.4 : 1;
       const ease = 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, travel));
-      const to = dock(spot, pose, face);
-      if (!anchor) anchor = dock(intro, "hop", face);
-      const rowHop = prev.row !== spot.row ? 200 : 130;
+      const to = dock(spot, face);
+      if (!anchor) anchor = dock(intro, face);
+      const rowHop = prev.row !== spot.row ? 84 : 46;
       const hop = Math.sin(Math.PI * Math.min(1, travel)) * rowHop;
       const left = anchor.left + (to.left - anchor.left) * ease;
       const top = Math.max(4, anchor.top + (to.top - anchor.top) * ease - hop);
@@ -335,7 +341,7 @@
           placeBall(item, item.x, item.y, 0.92, 1);
           return;
         }
-        const age = Math.min(1, (now - item.bornAt) / 260);
+        const age = Math.min(1, (now - item.bornAt) / 240);
         const drop = age * age;
         const x = item.fromX + (item.x - item.fromX) * age;
         const y = item.fromY + (item.y - item.fromY) * drop;

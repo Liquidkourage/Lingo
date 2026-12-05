@@ -222,7 +222,7 @@
   top: 0;
   z-index: 4;
   animation: none;
-  transform-origin: 82% 100%;
+  transform-origin: center center;
 }
 
 .ballsplosion-overlay.is-reduced .willo-walk {
