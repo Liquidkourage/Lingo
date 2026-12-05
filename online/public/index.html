@@ -931,6 +931,14 @@
       box-shadow: 0 0 16px rgba(255, 34, 68, 0.4);
     }
 
+    .word-tiles.is-not-a-word .letter-input.is-selected,
+    .word-tiles.is-not-a-word .letter-input:focus {
+      border-color: var(--show-gold);
+      box-shadow:
+        0 0 0 2px var(--show-red),
+        0 0 18px rgba(255, 204, 0, 0.7);
+    }
+
     #submitButton.is-refused:disabled {
       opacity: 1;
       filter: none;
