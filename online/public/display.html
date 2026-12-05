@@ -4842,7 +4842,6 @@
 
     .stage[data-lobby-density="tiny"] .player-grid {
       align-content: center;
-      gap: 0.85em 1em;
     }
 
     .stage[data-lobby-density="tiny"] .player-card {
@@ -5206,14 +5205,14 @@
     .stage[data-phase="idle"] .player-grid {
       grid-template-columns: repeat(var(--lobby-cols, 4), minmax(0, 1fr));
       grid-template-rows: repeat(var(--lobby-rows, 1), minmax(0, 1fr));
-      gap: 0.52em 0.62em;
-      align-content: stretch;
-      padding: 0.05em;
+      gap: var(--lobby-gap, 14px);
+      align-content: center;
+      justify-content: center;
+      padding: 0;
     }
 
     .stage[data-lobby-density="sparse"] .player-grid {
       align-content: center;
-      gap: 0.72em 0.82em;
     }
 
     .stage[data-lobby-density="sparse"] .player-card {
@@ -5227,7 +5226,6 @@
 
     .stage[data-lobby-density="comfortable"] .player-grid {
       align-content: center;
-      gap: 0.62em 0.72em;
     }
 
     .stage[data-phase="idle"] .player-board-empty {
@@ -5375,18 +5373,18 @@
     }
 
     .stage[data-phase="idle"] .player-card[data-phone="true"] {
-      --phone-r: 13% / 6.6%;
-      --phone-btn: clamp(3px, 2.6%, 5px);
+      --phone-r: 7.4% / 13.2%;
+      --phone-btn: clamp(3px, 1.6%, 6px);
       position: relative;
       display: block;
       box-sizing: border-box;
-      width: auto;
-      height: 100%;
+      width: var(--lobby-card-w, auto);
+      height: var(--lobby-card-h, auto);
       max-width: 100%;
       max-height: 100%;
       min-width: 0;
       min-height: 0;
-      aspect-ratio: 0.56;
+      aspect-ratio: 1.7857;
       justify-self: center;
       align-self: center;
       padding: 0 !important;
@@ -5394,7 +5392,7 @@
       border-radius: var(--phone-r);
       background: transparent !important;
       box-shadow: none !important;
-      overflow: hidden;
+      overflow: visible;
       container-type: size;
       container-name: live-player-card;
     }
@@ -5403,7 +5401,7 @@
       content: "";
       position: absolute;
       z-index: 0;
-      inset: 0 var(--phone-btn);
+      inset: var(--phone-btn) 0;
       padding: 0;
       border-radius: var(--phone-r);
       background: #0b0c0e;
@@ -5418,11 +5416,77 @@
       pointer-events: none;
     }
 
+    .stage[data-phase="idle"] .player-card[data-phone="true"] .phone-island {
+      top: 50%;
+      right: auto;
+      bottom: auto;
+      left: 6.4%;
+      width: 4.6%;
+      height: 36%;
+      min-height: 0;
+      transform: translateY(-50%);
+    }
+
+    .stage[data-phase="idle"] .player-card[data-phone="true"] .phone-island::after {
+      top: auto;
+      right: auto;
+      bottom: 14%;
+      left: 50%;
+      width: 42%;
+      transform: translateX(-50%);
+    }
+
+    .stage[data-phase="idle"] .player-card[data-phone="true"] .phone-home {
+      top: 50%;
+      right: 4.6%;
+      bottom: auto;
+      left: auto;
+      width: 1.15%;
+      height: 32%;
+      min-width: 3px;
+      max-width: 6px;
+      min-height: 0;
+      max-height: none;
+      transform: translateY(-50%);
+    }
+
+    .stage[data-phase="idle"] .player-card[data-phone="true"] .phone-side-vol,
+    .stage[data-phase="idle"] .player-card[data-phone="true"] .phone-side-power {
+      width: 8%;
+      height: calc(var(--phone-btn) + 2px);
+    }
+
+    .stage[data-phase="idle"] .player-card[data-phone="true"] .phone-side-vol {
+      top: auto;
+      right: auto;
+      bottom: 0;
+      left: 20%;
+      border-radius: 0 0 2px 2px;
+      background: linear-gradient(to top, #f4f6f8 0%, #c5ccd4 42%, #5c656e 100%);
+    }
+
+    .stage[data-phase="idle"] .player-card[data-phone="true"] .phone-side-vol.is-lower {
+      top: auto;
+      left: 30%;
+    }
+
+    .stage[data-phase="idle"] .player-card[data-phone="true"] .phone-side-power {
+      top: 0;
+      right: auto;
+      bottom: auto;
+      left: 23%;
+      width: 12%;
+      border-radius: 2px 2px 0 0;
+      background: linear-gradient(to bottom, #f4f6f8 0%, #c5ccd4 42%, #5c656e 100%);
+    }
+
     .stage[data-phase="idle"] .player-card[data-phone="true"] .phone-screen {
+      inset: calc(var(--phone-btn) + 2.8%) 6.4% calc(var(--phone-btn) + 2.8%) 8.6%;
       grid-template-rows: minmax(0, 1fr);
       align-content: center;
       justify-items: stretch;
-      padding: 18% 8% 16%;
+      padding: 8% 7% 8% 6%;
+      border-radius: 4.8% / 9.6%;
       background: #10141c;
     }
 
@@ -5433,11 +5497,11 @@
       align-items: center;
       justify-content: center;
       width: 100%;
-      height: 32cqh;
-      min-height: 32cqh;
-      max-height: 32cqh;
+      height: 100%;
+      min-height: 0;
+      max-height: none;
       margin: 0;
-      padding: 0 0.08em;
+      padding: 0 0.12em;
       color: #f7f8fa;
       font-family: "Segoe UI", system-ui, sans-serif;
       font-size: var(--live-name-size, 16px) !important;
@@ -5463,15 +5527,25 @@
     }
 
     .stage[data-phase="idle"] .player-card[data-phone="true"] .player-ambassador-badge {
-      top: 0.78em;
+      top: 9%;
       right: auto;
-      left: 0.42em;
-      width: clamp(16px, 14cqw, 26px);
-      height: clamp(16px, 14cqw, 26px);
+      left: 16%;
+      width: clamp(12px, 14cqh, 20px);
+      height: clamp(12px, 14cqh, 20px);
       z-index: 5;
     }
 
-    .stage[data-phase="idle"] .player-card[data-phone="true"] .player-crown,
+    .stage[data-phase="idle"] .player-card[data-phone="true"] .player-crown {
+      top: 16%;
+      left: 50%;
+      right: auto;
+      width: clamp(18px, 28cqh, 42px);
+      height: clamp(18px, 28cqh, 42px);
+      translate: -50% 0;
+      z-index: 6;
+      filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 8px rgba(255, 204, 0, 0.55));
+    }
+
     .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-crown,
     .stage[data-phase="results"] .player-card[data-phone="true"] .player-crown,
     .stage[data-phase="ended"] .player-card[data-phone="true"] .player-crown {
@@ -5486,7 +5560,7 @@
     }
 
     .stage[data-phase="idle"] .player-card[data-phone="true"][data-monarch="true"] .phone-screen {
-      padding-top: 32%;
+      padding-top: 26%;
     }
 
     .stage[data-phase="guessing"] .player-card[data-phone="true"][data-monarch="true"] .phone-screen,
@@ -6968,6 +7042,7 @@
       }
       const phase = currentState.phase || "idle";
       if (phase === "idle") {
+        refreshIdleLobbyLayout();
         window.requestAnimationFrame(() => {
           window.requestAnimationFrame(fitAllLivePlayerNames);
         });
@@ -7411,13 +7486,49 @@
       return { range: "" };
     }
 
+    const LOBBY_PHONE_ASPECT = 1 / 0.56;
+    let lastLobbyLayoutKey = "";
+
     function getLobbyColumns(visibleCount, totalCount) {
       const total = totalCount ?? visibleCount;
       if (total <= 3) return Math.max(1, visibleCount);
-      if (visibleCount <= 4) return visibleCount;
+      if (visibleCount <= 4) return Math.min(2, visibleCount);
       if (visibleCount <= 8) return 3;
       if (visibleCount <= 12) return 4;
       return LOBBY_PAGE_COLS;
+    }
+
+    function packLobbyPhones(count, boxW, boxH) {
+      const n = Math.max(1, count);
+      const gap = 14;
+      const slack = 6;
+      const width = boxW - slack;
+      const height = boxH - slack;
+      if (width < 160 || height < 90) return null;
+      let best = null;
+      for (let cols = 1; cols <= n; cols += 1) {
+        const rows = Math.ceil(n / cols);
+        const cellW = (width - gap * Math.max(0, cols - 1)) / cols;
+        const cellH = (height - gap * Math.max(0, rows - 1)) / rows;
+        if (cellW < 64 || cellH < 40) continue;
+        let cardW = cellW;
+        let cardH = cardW / LOBBY_PHONE_ASPECT;
+        if (cardH > cellH) {
+          cardH = cellH;
+          cardW = cardH * LOBBY_PHONE_ASPECT;
+        }
+        if (cardW < 96 || cardH < 54) continue;
+        const area = cardW * cardH;
+        const empty = cols * rows - n;
+        if (
+          !best
+          || area > best.area + 16
+          || (Math.abs(area - best.area) <= 16 && (empty < best.empty || (empty === best.empty && cols > best.cols)))
+        ) {
+          best = { cols, rows, gap, cardW, cardH, area, empty };
+        }
+      }
+      return best;
     }
 
     function getLobbyDensity(visibleCount, totalCount) {
@@ -7571,9 +7682,15 @@
     function applyIdleLobbyLayout(visibleCount, totalCount) {
       const n = Math.max(1, Math.min(visibleCount, LOBBY_PAGE_SIZE));
       const total = totalCount ?? visibleCount;
-      const cols = getLobbyColumns(n, total);
-      const rows = Math.max(1, Math.ceil(n / cols));
+      const box = measureLiveBoardBox();
+      const packed = packLobbyPhones(n, box.w, box.h);
+      const cols = packed ? packed.cols : getLobbyColumns(n, total);
+      const rows = packed ? packed.rows : Math.max(1, Math.ceil(n / cols));
       const density = getLobbyDensity(n, total);
+      const layoutKey = packed
+        ? `${n}:${Math.round(box.w)}x${Math.round(box.h)}:${cols}x${rows}:${Math.round(packed.cardW)}x${Math.round(packed.cardH)}`
+        : `${n}:fallback`;
+      if (layoutKey === lastLobbyLayoutKey) return { cols, rows };
 
       if (visibleCount > 24) {
         els.stage.dataset.lobbySize = "full";
@@ -7589,7 +7706,21 @@
 
       els.stage.style.setProperty("--lobby-cols", String(cols));
       els.stage.style.setProperty("--lobby-rows", String(rows));
+      if (packed) {
+        els.stage.style.setProperty("--lobby-card-w", `${Math.floor(packed.cardW)}px`);
+        els.stage.style.setProperty("--lobby-card-h", `${Math.floor(packed.cardH)}px`);
+        els.stage.style.setProperty("--lobby-gap", `${packed.gap}px`);
+      }
+      lastLobbyLayoutKey = layoutKey;
       return { cols, rows };
+    }
+
+    function refreshIdleLobbyLayout() {
+      if (!currentState || (currentState.phase || "idle") !== "idle") return;
+      const players = prepareLobbyPlayers(Array.isArray(currentState.players) ? currentState.players : []);
+      if (!players.length) return;
+      const page = getLobbyPageInfo(players);
+      applyIdleLobbyLayout(page.slice.length, players.length);
     }
 
     function updateLobbyHeader(state) {
@@ -7755,6 +7886,7 @@
       const height = nameEl.clientHeight;
       if (width < 12 || height < 8) return;
       const onPhone = Boolean(nameEl.closest('.player-card[data-phone="true"]'));
+      const idlePhone = onPhone && Boolean(nameEl.closest('.stage[data-phase="idle"]'));
       const preferredMin = 16;
       const hardMin = onPhone ? 8 : 14;
       const wordCount = text.split(/\s+/).filter(Boolean).length;
@@ -7762,9 +7894,11 @@
       const maxLines = onPhone
         ? (wordCount === 1 ? 1 : 2)
         : Math.max(1, Math.min(wordCount === 1 ? 1 : 3, heightLines));
-      const maxSize = onPhone
-        ? Math.min(26, Math.max(hardMin, width * 0.2))
-        : Math.min(28, Math.max(preferredMin, Math.min(width * 0.22, height * 0.42)));
+      const maxSize = idlePhone
+        ? Math.min(72, Math.max(hardMin, Math.min(width * 0.2, height * 0.46)))
+        : onPhone
+          ? Math.min(26, Math.max(hardMin, width * 0.2))
+          : Math.min(28, Math.max(preferredMin, Math.min(width * 0.22, height * 0.42)));
       const apply = (px, lines, wrap = false) => {
         nameEl.style.setProperty("--live-name-size", `${px.toFixed(1)}px`);
         nameEl.style.removeProperty("min-height");
@@ -9244,6 +9378,10 @@
         delete els.stage.dataset.lobbyRotating;
         els.stage.style.removeProperty("--lobby-cols");
         els.stage.style.removeProperty("--lobby-rows");
+        els.stage.style.removeProperty("--lobby-card-w");
+        els.stage.style.removeProperty("--lobby-card-h");
+        els.stage.style.removeProperty("--lobby-gap");
+        lastLobbyLayoutKey = "";
       } else {
         delete els.stage.dataset.liveDensity;
         delete els.stage.dataset.liveLayout;
