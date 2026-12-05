@@ -2103,19 +2103,22 @@
     .stage[data-card-layout="portrait"][data-phase="guessing"] .player-grid,
     .stage[data-card-layout="portrait"][data-phase="results"] .player-grid,
     .stage[data-card-layout="portrait"][data-phase="ended"] .player-grid {
-      width: 100%;
+      width: var(--live-grid-width, 100%);
       height: 100%;
       max-width: 100%;
-      grid-template-columns: repeat(var(--live-cols, 4), minmax(0, var(--live-card-w, 1fr)));
-      grid-template-rows: repeat(var(--live-rows, 2), minmax(0, var(--live-card-h, 1fr)));
+      margin-inline: auto;
+      display: flex;
+      flex-wrap: wrap;
       justify-content: center;
       align-content: center;
-      place-items: center;
+      align-items: center;
     }
 
     .stage[data-card-layout="portrait"][data-phase="guessing"] .player-card,
     .stage[data-card-layout="portrait"][data-phase="results"] .player-card,
     .stage[data-card-layout="portrait"][data-phase="ended"] .player-card {
+      flex: 0 1 var(--live-card-w, 100%);
+      min-width: calc(var(--live-card-w, 100%) - 2px);
       width: var(--live-card-w, 100%);
       height: var(--live-card-h, 100%);
       max-width: var(--live-card-w, 100%);
@@ -3853,9 +3856,10 @@
       overflow: hidden;
       color: #f7f8fa !important;
       font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: var(--live-name-size, clamp(12px, 7.2cqh, 18px));
       font-weight: 700;
-      letter-spacing: -0.03em;
-      line-height: 1.15;
+      letter-spacing: -0.02em;
+      line-height: 1.12;
       text-align: center;
       text-shadow: none !important;
       -webkit-text-stroke: 0;
@@ -3868,7 +3872,7 @@
       text-align: center;
       text-overflow: clip;
       text-shadow: none;
-      line-height: 1.15;
+      line-height: inherit;
     }
 
     .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-balls,
@@ -3885,14 +3889,15 @@
       box-sizing: border-box;
       display: grid;
       place-items: center;
-      width: max-content;
-      min-width: 2.6em;
-      height: auto;
+      width: 2.55em;
+      min-width: 2.55em;
+      max-width: 2.55em;
+      height: 2.55em;
+      min-height: 2.55em;
       aspect-ratio: 1;
-      max-width: none;
       max-height: none;
       margin: 0;
-      padding: 0 0.22em;
+      padding: 0;
       overflow: visible;
       border-radius: 50%;
       border: 2px solid rgba(255, 255, 255, 0.85);
@@ -4232,11 +4237,35 @@
     .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-ambassador-badge,
     .stage[data-phase="results"] .player-card[data-phone="true"] .player-ambassador-badge,
     .stage[data-phase="ended"] .player-card[data-phone="true"] .player-ambassador-badge {
-      top: 9%;
-      left: 8%;
+      top: 1.2%;
+      left: 50%;
       right: auto;
+      translate: -50% 0;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      width: 84%;
+      max-width: 84%;
       filter: none;
       animation: none;
+    }
+
+    .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-ambassador-badge svg,
+    .stage[data-phase="results"] .player-card[data-phone="true"] .player-ambassador-badge svg,
+    .stage[data-phase="ended"] .player-card[data-phone="true"] .player-ambassador-badge svg {
+      width: clamp(11px, 9cqw, 16px);
+      height: clamp(11px, 9cqw, 16px);
+    }
+
+    .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-badge-title,
+    .stage[data-phase="results"] .player-card[data-phone="true"] .player-badge-title,
+    .stage[data-phase="ended"] .player-card[data-phone="true"] .player-badge-title {
+      font-size: clamp(6px, 3.6cqh, 9px);
+      letter-spacing: 0.02em;
+      line-height: 1;
+      text-align: center;
+      max-width: 100%;
     }
 
     .pending-row {
@@ -5713,7 +5742,7 @@
     .stage[data-phase="guessing"] .player-card[data-phone="true"][data-lingo-ambassador="true"] .phone-screen,
     .stage[data-phase="results"] .player-card[data-phone="true"][data-lingo-ambassador="true"] .phone-screen,
     .stage[data-phase="ended"] .player-card[data-phone="true"][data-lingo-ambassador="true"] .phone-screen {
-      padding-top: 22%;
+      padding-top: 12%;
     }
 
     .stage[data-phase="guessing"] .player-badge-title,
@@ -7395,13 +7424,17 @@
       els.stage.style.setProperty("--live-gap", `${layout.gap}px`);
       els.stage.style.removeProperty("--live-chip-width");
       els.stage.style.removeProperty("--live-chip-height");
-      els.stage.style.removeProperty("--live-grid-width");
       els.stage.style.removeProperty("--live-grid-height");
       els.stage.style.setProperty("--live-card-scale", layout.scale.toFixed(3));
       if (layout.cardW > 0 && layout.cardH > 0) {
-        els.stage.style.setProperty("--live-card-w", `${Math.round(layout.cardW)}px`);
-        els.stage.style.setProperty("--live-card-h", `${Math.round(layout.cardH)}px`);
+        const cardW = Math.floor(layout.cardW);
+        const cardH = Math.floor(layout.cardH);
+        const gridW = cardW * layout.cols + layout.gap * Math.max(0, layout.cols - 1);
+        els.stage.style.setProperty("--live-card-w", `${cardW}px`);
+        els.stage.style.setProperty("--live-card-h", `${cardH}px`);
+        els.stage.style.setProperty("--live-grid-width", `${gridW}px`);
       } else {
+        els.stage.style.removeProperty("--live-grid-width");
         els.stage.style.removeProperty("--live-card-w");
         els.stage.style.removeProperty("--live-card-h");
       }
@@ -8280,7 +8313,7 @@
       const maxSize = idlePhone
         ? Math.min(40, Math.max(hardMin, Math.min(width * 0.2, height * 0.46)))
         : onPhone
-          ? Math.min(26, Math.max(hardMin, width * 0.2))
+          ? Math.min(22, Math.max(hardMin, Math.min(width * 0.16, height / 2.45)))
           : Math.min(28, Math.max(preferredMin, Math.min(width * 0.22, height * 0.42)));
       const apply = (px, lines, wrap = false) => {
         nameEl.style.setProperty("--live-name-size", `${px.toFixed(1)}px`);
@@ -8352,6 +8385,10 @@
       if (maxLines <= 1 || wordCount === 1) {
         if (wordCount === 1 && text.length >= 10) {
           nameEl.style.letterSpacing = "-0.05em";
+        }
+        if (onPhone && !idlePhone && wordCount === 1 && !tryFit(maxSize, 1) && tryFit(maxSize, 2, true)) {
+          apply(maxSize, 2, true);
+          return;
         }
         const one = largest(1, hardMin);
         shrinkSingleLine(one >= hardMin ? one : hardMin);
