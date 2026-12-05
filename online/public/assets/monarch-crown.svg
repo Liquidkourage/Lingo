@@ -1,47 +1,61 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 64" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 88" fill="none">
   <defs>
-    <linearGradient id="mc-gold" x1="40" y1="2" x2="40" y2="58" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#fff8d4"/>
-      <stop offset="0.38" stop-color="#ffd24a"/>
-      <stop offset="0.74" stop-color="#e39a14"/>
-      <stop offset="1" stop-color="#a36508"/>
+    <linearGradient id="mc-gold" x1="60" y1="8" x2="60" y2="78" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff8d0"/>
+      <stop offset="0.28" stop-color="#ffe07a"/>
+      <stop offset="0.62" stop-color="#f0a818"/>
+      <stop offset="1" stop-color="#8d5206"/>
+  </linearGradient>
+  <linearGradient id="mc-band" x1="60" y1="62" x2="60" y2="84" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff4c4"/>
+      <stop offset="0.35" stop-color="#f2b41e"/>
+      <stop offset="1" stop-color="#7a4504"/>
     </linearGradient>
-    <linearGradient id="mc-band" x1="40" y1="43" x2="40" y2="61" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#fff3bc"/>
-      <stop offset="0.42" stop-color="#f0b21c"/>
-      <stop offset="1" stop-color="#8a5206"/>
+    <linearGradient id="mc-velvet" x1="60" y1="28" x2="60" y2="68" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#c41d48"/>
+      <stop offset="1" stop-color="#3d0614"/>
     </linearGradient>
-    <linearGradient id="mc-velvet" x1="40" y1="16" x2="40" y2="46" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#b01e42"/>
-      <stop offset="1" stop-color="#4c0718"/>
-    </linearGradient>
+    <radialGradient id="mc-pearl" cx="0.32" cy="0.28" r="0.75">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.45" stop-color="#f4efe4"/>
+      <stop offset="1" stop-color="#b7aa96"/>
+    </radialGradient>
+    <radialGradient id="mc-jewel" cx="0.35" cy="0.28" r="0.78">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.22" stop-color="#fff6c8"/>
+      <stop offset="0.55" stop-color="#7ec8ff"/>
+      <stop offset="1" stop-color="#1a4e9a"/>
+    </radialGradient>
     <radialGradient id="mc-ruby" cx="0.35" cy="0.3" r="0.75">
-      <stop offset="0" stop-color="#ffe4e6"/>
-      <stop offset="0.42" stop-color="#ef2b44"/>
-      <stop offset="1" stop-color="#6a0414"/>
+      <stop offset="0" stop-color="#ffe8ea"/>
+      <stop offset="0.4" stop-color="#ef2d48"/>
+      <stop offset="1" stop-color="#6a0416"/>
     </radialGradient>
     <radialGradient id="mc-sapphire" cx="0.35" cy="0.3" r="0.75">
-      <stop offset="0" stop-color="#e7f3ff"/>
-      <stop offset="0.45" stop-color="#2d6fe0"/>
+      <stop offset="0" stop-color="#eaf4ff"/>
+      <stop offset="0.42" stop-color="#2f74e6"/>
       <stop offset="1" stop-color="#0b2868"/>
     </radialGradient>
-    <radialGradient id="mc-pearl" cx="0.32" cy="0.28" r="0.72">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="0.5" stop-color="#f6f1e6"/>
-      <stop offset="1" stop-color="#c9bfae"/>
+    <radialGradient id="mc-emerald" cx="0.35" cy="0.3" r="0.75">
+      <stop offset="0" stop-color="#e9ffe8"/>
+      <stop offset="0.45" stop-color="#1ea85a"/>
+      <stop offset="1" stop-color="#064422"/>
     </radialGradient>
   </defs>
-  <path d="M16 45c2-16 10-24 24-22 14-2 22 6 24 22H16z" fill="url(#mc-velvet)"/>
-  <path fill="url(#mc-gold)" stroke="#7a4a06" stroke-width="0.7" stroke-linejoin="round" d="M8 45l5.2-16.2c.7-2.1 3.4-2.6 4.6-.7L22 36.2l3.2-13.4c.6-2.4 3.6-3.1 5-.9L36 33.6 39.2 14c.4-2.6 4-2.6 4.4 0L46.8 33.6l5.8-11.7c1.4-2.2 4.4-1.5 5 .9L60.8 36.2l4.2-8.1c1.2-1.9 3.9-1.4 4.6.7L75 45H8z"/>
-  <rect x="7" y="43.5" width="66" height="13" rx="2.6" fill="url(#mc-band)" stroke="#6b4004" stroke-width="0.75"/>
-  <rect x="10" y="45" width="60" height="1.7" rx="0.8" fill="#fff7d2" opacity="0.7"/>
-  <path fill="url(#mc-gold)" stroke="#7a4a06" stroke-width="0.45" stroke-linejoin="round" d="M38.1 2.2h3.8V7h4.6v3.6h-4.6v4.6h-3.8v-4.6h-4.6V7h4.6z"/>
-  <circle cx="15.6" cy="27.2" r="2.35" fill="url(#mc-pearl)" stroke="#b09a80" stroke-width="0.35"/>
-  <circle cx="64.4" cy="27.2" r="2.35" fill="url(#mc-pearl)" stroke="#b09a80" stroke-width="0.35"/>
-  <circle cx="27.4" cy="20.4" r="2.15" fill="url(#mc-pearl)" stroke="#b09a80" stroke-width="0.35"/>
-  <circle cx="52.6" cy="20.4" r="2.15" fill="url(#mc-pearl)" stroke="#b09a80" stroke-width="0.35"/>
-  <circle cx="40" cy="11.6" r="2.05" fill="url(#mc-pearl)" stroke="#b09a80" stroke-width="0.3"/>
-  <circle cx="22" cy="50.2" r="2.55" fill="url(#mc-sapphire)"/>
-  <circle cx="40" cy="50.2" r="2.9" fill="url(#mc-ruby)"/>
-  <circle cx="58" cy="50.2" r="2.55" fill="url(#mc-sapphire)"/>
+  <path d="M32 70c2-12 14-18 28-18 14 0 26 6 28 18H32z" fill="url(#mc-velvet)"/>
+  <path fill="url(#mc-gold)" stroke="#6a3d04" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round" d="M8 68 L20 46 L32 60 L42 34 L54 56 L60 36 L66 56 L78 34 L88 60 L100 46 L112 68 Z"/>
+  <rect x="5" y="64" width="110" height="18" rx="4" fill="url(#mc-band)" stroke="#5c3604" stroke-width="1"/>
+  <rect x="12" y="66.4" width="96" height="2.4" rx="1.2" fill="#fff7d4" opacity="0.78"/>
+  <circle cx="20" cy="42" r="6.4" fill="url(#mc-pearl)" stroke="#a89072" stroke-width="0.55"/>
+  <circle cx="42" cy="30" r="6.2" fill="url(#mc-pearl)" stroke="#a89072" stroke-width="0.55"/>
+  <circle cx="78" cy="30" r="6.2" fill="url(#mc-pearl)" stroke="#a89072" stroke-width="0.55"/>
+  <circle cx="100" cy="42" r="6.4" fill="url(#mc-pearl)" stroke="#a89072" stroke-width="0.55"/>
+  <circle cx="60" cy="30" r="9" fill="#7a4a08"/>
+  <circle cx="60" cy="29.6" r="7.8" fill="url(#mc-jewel)" stroke="#f8e7a4" stroke-width="0.9"/>
+  <circle cx="57.2" cy="26.6" r="2.1" fill="#ffffff" opacity="0.92"/>
+  <circle cx="24" cy="73" r="4.3" fill="url(#mc-sapphire)"/>
+  <circle cx="42" cy="73" r="4.3" fill="url(#mc-ruby)"/>
+  <circle cx="60" cy="73" r="5" fill="url(#mc-emerald)"/>
+  <circle cx="78" cy="73" r="4.3" fill="url(#mc-ruby)"/>
+  <circle cx="96" cy="73" r="4.3" fill="url(#mc-sapphire)"/>
 </svg>
