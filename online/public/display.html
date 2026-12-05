@@ -4257,6 +4257,10 @@
       word-break: break-word;
     }
 
+    .idle-join-wrap[hidden] {
+      display: none !important;
+    }
+
     .idle-join-wrap {
       position: relative;
       z-index: 1;
@@ -4727,6 +4731,54 @@
       text-shadow:
         0 0 24px rgba(255, 220, 80, 0.85),
         0 0 48px rgba(255, 170, 30, 0.35);
+    }
+
+    .display-pair-card[hidden],
+    .display-join-card[hidden] {
+      display: none !important;
+    }
+
+    .display-join-card {
+      display: grid;
+      justify-items: center;
+      gap: 14px;
+      padding: 36px 56px 40px;
+      border-radius: 18px;
+      border: 2px solid rgba(255, 210, 60, 0.55);
+      background: linear-gradient(180deg, rgba(0, 28, 68, 0.96) 0%, rgba(0, 10, 32, 0.98) 100%);
+      box-shadow:
+        0 0 48px rgba(0, 130, 255, 0.35),
+        0 0 32px rgba(255, 190, 50, 0.15);
+      text-align: center;
+    }
+
+    .display-join-code {
+      margin: 0;
+      font-size: 108px;
+      font-weight: 900;
+      letter-spacing: 0.18em;
+      line-height: 1;
+      color: #ffe566;
+      text-shadow:
+        0 0 24px rgba(255, 220, 80, 0.85),
+        0 0 48px rgba(255, 170, 30, 0.35);
+    }
+
+    .display-join-qr {
+      display: block;
+      width: 280px;
+      height: 280px;
+      object-fit: contain;
+      border-radius: 12px;
+      background: #f4f8ff;
+    }
+
+    .display-join-url {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #e8f4ff;
     }
 
     .kiosk-hint {
@@ -5545,9 +5597,15 @@
       </div>
 
       <div class="display-pair" id="displayPair" hidden>
-        <div class="display-pair-card">
+        <div class="display-pair-card" id="displayPairCard">
           <p class="display-pair-kicker">Pair code</p>
           <p class="display-pair-code" id="displayPairCode">————</p>
+        </div>
+        <div class="display-join-card" id="displayJoinCard" hidden>
+          <p class="display-pair-kicker">Join code</p>
+          <p class="display-join-code" id="displayJoinCode">—————</p>
+          <img class="display-join-qr" id="displayJoinQr" width="280" height="280" alt="" />
+          <p class="display-join-url" id="displayJoinUrl"></p>
         </div>
       </div>
 
@@ -5784,7 +5842,12 @@
       standbySlate: document.getElementById("standbySlate"),
       standbyMessage: document.getElementById("standbyMessage"),
       displayPair: document.getElementById("displayPair"),
+      displayPairCard: document.getElementById("displayPairCard"),
       displayPairCode: document.getElementById("displayPairCode"),
+      displayJoinCard: document.getElementById("displayJoinCard"),
+      displayJoinCode: document.getElementById("displayJoinCode"),
+      displayJoinQr: document.getElementById("displayJoinQr"),
+      displayJoinUrl: document.getElementById("displayJoinUrl"),
       kioskHint: document.getElementById("kioskHint"),
       viewport: document.querySelector(".viewport"),
       wordClue: document.getElementById("wordClue"),
@@ -6716,6 +6779,20 @@
       }
     }
 
+    function pairCodeFromUrl() {
+      const raw = String(urlParams.get("pair") || "").trim();
+      return /^\d{4}$/.test(raw) ? raw : "";
+    }
+
+    function rememberPairCode(pairCode) {
+      try {
+        localStorage.setItem("lingo_display_pair_code", pairCode);
+        localStorage.removeItem("lingo_display_event_code");
+      } catch (_error) {
+        // The digits still show for this visit.
+      }
+    }
+
     async function requestDisplayRoom(body) {
       const response = await fetch("/api/public/display-room", {
         method: "POST",
@@ -6764,6 +6841,9 @@
     }
 
     let pairPollTimer = null;
+    let pairSession = 0;
+    let displayPaired = false;
+
     function stopPairPoll() {
       if (pairPollTimer) {
         window.clearInterval(pairPollTimer);
@@ -6772,52 +6852,120 @@
     }
 
     function showPairCode(pairCode) {
+      if (displayPaired) return;
       setStandby(false);
       if (els.displayPairCode) els.displayPairCode.textContent = pairCode;
+      if (els.displayPairCard) els.displayPairCard.hidden = false;
+      if (els.displayJoinCard) els.displayJoinCard.hidden = true;
       if (els.displayPair) els.displayPair.hidden = false;
     }
 
-    async function refreshDisplayPair() {
+    function showPairedJoin(joinCode) {
+      const label = String(joinCode || "").trim();
+      paintJoinCode(label);
+      if (els.displayPairCard) els.displayPairCard.hidden = true;
+      if (els.displayJoinCode) els.displayJoinCode.textContent = label;
+      if (els.displayJoinQr) {
+        const code = label.toLowerCase();
+        els.displayJoinQr.src = /^[a-z]{5}$/.test(code)
+          ? TypeoEvent.withJoinQuery("/api/play-qr", code)
+          : "/api/play-qr";
+        els.displayJoinQr.alt = label ? `QR code to join ${label}` : "QR code to join";
+      }
+      if (els.displayJoinUrl) els.displayJoinUrl.textContent = playSiteBaseDisplay();
+      if (els.displayJoinCard) els.displayJoinCard.hidden = false;
+      if (els.displayPair) els.displayPair.hidden = false;
+      setStandby(false);
+    }
+
+    function joinCodeLabel(state = {}) {
+      return String(
+        state.joinCode
+        || TypeoEvent.formatJoinCodeDisplay(state.eventCode)
+        || TypeoEvent.formatJoinCodeDisplay()
+        || ""
+      ).trim();
+    }
+
+    function paintJoinCode(joinCode) {
+      const label = String(joinCode || "").trim();
+      if (!label || label.toUpperCase() === "DEFAULT") return;
+      const code = label.toLowerCase();
+      const qrUrl = /^[a-z]{5}$/.test(code)
+        ? TypeoEvent.withJoinQuery("/api/play-qr", code)
+        : "/api/play-qr";
+      if (els.idleJoinWrap && els.idleJoinCode) {
+        els.idleJoinWrap.hidden = false;
+        els.idleJoinCode.textContent = label;
+      }
+      if (els.liveJoinCode) els.liveJoinCode.textContent = label;
+      if (els.playQr) {
+        els.playQr.src = qrUrl;
+        els.playQr.alt = `QR code to join ${label}`;
+      }
+      if (els.liveJoinQr) {
+        els.liveJoinQr.src = qrUrl;
+        els.liveJoinQr.alt = `QR code to join ${label}`;
+      }
+    }
+
+    async function refreshDisplayPair(session) {
       const saved = savedPairCode();
       const response = await fetch("/api/public/display-pair", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(saved ? { pairCode: saved } : {}),
       });
+      if (session !== pairSession || displayPaired) return;
       const payload = await response.json().catch(() => ({}));
+      if (session !== pairSession || displayPaired) return;
       if (!response.ok || !payload.ok) {
         throw new Error(payload.error || "Could not open a pair code.");
       }
       const pairCode = String(payload.pairCode || "").trim();
-      if (/^\d{4}$/.test(pairCode)) {
-        try {
-          localStorage.setItem("lingo_display_pair_code", pairCode);
-        } catch (_error) {
-          // The digits still show for this visit.
-        }
-        showPairCode(pairCode);
-      }
       const eventCode = String(payload.eventCode || "").trim().toLowerCase();
-      if (!/^[a-z]{5}$/.test(eventCode)) return;
+      if (!/^[a-z]{5}$/.test(eventCode)) {
+        if (/^\d{4}$/.test(pairCode)) {
+          try {
+            localStorage.setItem("lingo_display_pair_code", pairCode);
+          } catch (_error) {
+            // The digits still show for this visit.
+          }
+          showPairCode(pairCode);
+        }
+        return;
+      }
+      displayPaired = true;
+      pairSession += 1;
       stopPairPoll();
       try {
         localStorage.removeItem("lingo_display_pair_code");
       } catch (_error) {
         // The game code is what this screen keeps.
       }
-      if (els.displayPair) els.displayPair.hidden = true;
-      await requestDisplayRoom({ eventCode });
-      await fetchPublicState();
-      startDisplayLive();
+      const joinCode = String(payload.joinCode || eventCode).trim().toUpperCase();
+      showPairedJoin(joinCode);
+      try {
+        await requestDisplayRoom({ eventCode });
+        await fetchPublicState();
+        startDisplayLive();
+        if (els.displayPair) els.displayPair.hidden = true;
+      } catch (_error) {
+        // The join code and QR stay up if the game board cannot load yet.
+      }
     }
 
     function startPairing() {
+      if (displayPaired) return;
       stopPairPoll();
-      refreshDisplayPair().catch((error) => {
+      const session = ++pairSession;
+      const run = () => refreshDisplayPair(session);
+      run().catch((error) => {
+        if (session !== pairSession || displayPaired) return;
         setStandby(true, error.message || "Connecting to the game server…");
       });
       pairPollTimer = window.setInterval(() => {
-        refreshDisplayPair().catch(() => {});
+        refreshDisplayPair(session).catch(() => {});
       }, 2000);
     }
 
@@ -7783,25 +7931,21 @@
     }
 
     function renderIdleInfo(state = {}) {
-      const joinCode = String(state.joinCode || TypeoEvent.formatJoinCodeDisplay(state.eventCode) || "").trim();
+      const joinCode = joinCodeLabel(state);
       els.playUrl.textContent = playSiteBaseDisplay(state);
-      if (els.idleJoinWrap && els.idleJoinCode) {
-        if (joinCode) {
-          els.idleJoinWrap.hidden = false;
-          els.idleJoinCode.textContent = joinCode;
-        } else {
-          els.idleJoinWrap.hidden = true;
-          els.idleJoinCode.textContent = "";
-        }
+      if (joinCode) {
+        paintJoinCode(joinCode);
+      } else if (els.idleJoinWrap && els.idleJoinCode) {
+        els.idleJoinWrap.hidden = true;
+        els.idleJoinCode.textContent = "";
       }
       if (els.idleCtaText) {
         els.idleCtaText.textContent = "Sign up — game starts soon";
       }
-      const qrUrl = "/api/play-qr";
-      els.playQr.src = qrUrl;
-      els.playQr.alt = joinCode
-        ? `QR code to join ${joinCode}`
-        : `QR code for ${playSiteBaseDisplay(state)}`;
+      if (!joinCode && els.playQr) {
+        els.playQr.src = "/api/play-qr";
+        els.playQr.alt = `QR code for ${playSiteBaseDisplay(state)}`;
+      }
 
       const hostNote = state.hostNote?.trim();
       if (hostNote) {
@@ -7819,21 +7963,21 @@
       const live = phase === "guessing" || phase === "results" || phase === "ended";
       if (!live) return;
 
-      const joinCode = String(state.joinCode || TypeoEvent.formatJoinCodeDisplay(state.eventCode) || "").trim();
-      if (els.liveJoinCode) {
-        els.liveJoinCode.textContent = joinCode || "—————";
+      const joinCode = joinCodeLabel(state);
+      if (joinCode) {
+        paintJoinCode(joinCode);
+      } else if (els.liveJoinCode) {
+        els.liveJoinCode.textContent = "—————";
       }
       if (els.liveJoinUrl) {
         els.liveJoinUrl.textContent = playSiteBaseDisplay(state);
       }
-      if (els.liveJoinQr) {
+      if (!joinCode && els.liveJoinQr) {
         const qrUrl = "/api/play-qr";
         if (els.liveJoinQr.getAttribute("src") !== qrUrl) {
           els.liveJoinQr.src = qrUrl;
         }
-        els.liveJoinQr.alt = joinCode
-          ? `QR code to join ${joinCode}`
-          : `QR code for ${playSiteBaseDisplay(state)}`;
+        els.liveJoinQr.alt = `QR code for ${playSiteBaseDisplay(state)}`;
       }
     }
 
@@ -8804,6 +8948,11 @@
       setStandby(true, "Loading display…");
       await prepareDisplayShell();
 
+      const urlPair = pairCodeFromUrl();
+      if (urlPair) {
+        rememberPairCode(urlPair);
+        startPairing();
+      } else {
       const savedGame = savedDisplayCode();
       if (savedGame) {
         setStandby(true, "Connecting to the game server…");
@@ -8816,6 +8965,7 @@
         }
       } else {
         startPairing();
+      }
       }
 
       initKioskMode();
