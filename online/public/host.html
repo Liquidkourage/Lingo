@@ -57,7 +57,7 @@
 
     body {
       min-height: 100vh;
-      padding: 22px 16px 36px;
+      padding: 12px 12px 18px;
     }
 
     .host-stage {
@@ -191,8 +191,8 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 0.14em;
-      padding: 0.55em 0.3em;
+      gap: 0.08em;
+      padding: 0.32em 0.3em;
       text-align: center;
       min-width: 0;
     }
@@ -226,9 +226,9 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px 16px;
-      margin-bottom: 1rem;
-      padding: 0.75rem 1rem;
+      gap: 8px 12px;
+      margin-bottom: 0.5rem;
+      padding: 0.45rem 0.7rem;
       border: var(--stroke) solid rgba(230, 184, 0, 0.2);
       border-radius: var(--radius);
       background: var(--show-panel);
@@ -290,24 +290,36 @@
 
     .host-pair-hint {
       margin: 0;
-      font-size: 0.82rem;
-      line-height: 1.45;
+      font-size: 0.72rem;
+      line-height: 1.3;
       color: rgba(210, 224, 240, 0.9);
     }
 
-    .host-links {
-      margin: 0 0 0.85rem;
+    .host-shortcuts {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.35rem 0.75rem;
+      margin: 0 0 0.45rem;
     }
 
-    .host-links a {
-      min-height: 40px;
+    .host-shortcuts .host-links,
+    .host-shortcuts .host-tools-bar {
+      margin: 0;
+    }
+
+    .host-links a,
+    .host-tools-bar button {
+      min-height: 34px;
+      padding: 0.28rem 0.7rem;
     }
 
     .host-status {
       display: grid;
-      grid-template-columns: repeat(6, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 0;
-      margin-bottom: 1rem;
+      margin-bottom: 0.45rem;
       border: var(--stroke) solid rgba(230, 184, 0, 0.28);
       border-radius: var(--radius);
       background: var(--show-panel);
@@ -316,23 +328,23 @@
     }
 
     .host-primary {
-      margin-bottom: 14px;
+      margin-bottom: 8px;
       border-color: rgba(230, 184, 0, 0.35);
       background: linear-gradient(180deg, #10182a 0%, var(--show-panel) 100%);
     }
 
     .host-primary .panel-kicker {
-      font-size: 0.78rem;
-      margin-bottom: 1rem;
+      font-size: 0.72rem;
+      margin-bottom: 0.4rem;
       color: var(--show-gold);
     }
 
     .word-hero-row {
       display: grid;
       grid-template-columns: 1fr auto auto;
-      gap: 10px;
+      gap: 8px;
       align-items: end;
-      margin-bottom: 1rem;
+      margin-bottom: 0.55rem;
     }
 
     .word-hero-row .field-word {
@@ -340,20 +352,20 @@
     }
 
     .word-hero-row #wordInput {
-      font-size: 1.35rem;
-      padding: 0.85rem 1rem;
-      min-height: 52px;
+      font-size: 1.15rem;
+      padding: 0.45rem 0.75rem;
+      min-height: 40px;
     }
 
     .word-hero-row .btn-lg {
-      padding: 0.85rem 1.25rem;
-      font-size: 0.88rem;
-      min-height: 52px;
+      padding: 0.45rem 0.9rem;
+      font-size: 0.82rem;
+      min-height: 40px;
       white-space: nowrap;
     }
 
     .flow-section {
-      margin-bottom: 0.85rem;
+      margin-bottom: 0.35rem;
     }
 
     .flow-section-label {
@@ -367,14 +379,14 @@
 
     .flow-actions {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-      gap: 0.5rem;
+      grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+      gap: 0.4rem;
     }
 
     .flow-actions .btn-flow {
-      padding: 0.75rem 0.65rem;
-      font-size: 0.82rem;
-      min-height: 48px;
+      padding: 0.4rem 0.5rem;
+      font-size: 0.78rem;
+      min-height: 36px;
     }
 
     .flow-actions .btn-flow.good,
@@ -441,24 +453,20 @@
     .host-tools-bar {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-bottom: 0.85rem;
-    }
-
-    .host-tools-bar button {
-      min-height: 40px;
+      gap: 0.4rem;
+      margin: 0;
     }
 
     .host-roster-panel {
-      margin-bottom: 14px;
+      margin-bottom: 8px;
       display: flex;
       flex-direction: column;
-      min-height: 280px;
+      min-height: 0;
     }
 
     .host-roster-panel .roster-table-wrap {
       flex: 1;
-      max-height: min(58vh, 520px);
+      max-height: min(34vh, 320px);
       overflow-y: auto;
     }
 
@@ -586,12 +594,12 @@
       border-radius: var(--radius);
       background: var(--show-panel);
       box-shadow: var(--glow-gold), var(--glow-cyan);
-      padding: 1.05rem 1.05rem 1rem;
+      padding: 0.65rem 0.75rem 0.6rem;
     }
 
     .panel-kicker {
-      margin: 0 0 0.8rem;
-      font-size: 0.72rem;
+      margin: 0 0 0.4rem;
+      font-size: 0.68rem;
       font-weight: 600;
       letter-spacing: 0.1em;
       text-transform: uppercase;
@@ -1151,13 +1159,13 @@
 
     .roster-stats {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-      gap: 0.55rem;
-      margin-bottom: 0.85rem;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.4rem;
+      margin-bottom: 0.45rem;
     }
 
     .stat-chip {
-      padding: 0.55rem 0.75rem;
+      padding: 0.28rem 0.45rem;
       border: 1px solid rgba(230, 184, 0, 0.2);
       border-radius: calc(var(--radius) - 2px);
       background: var(--show-black);
@@ -1175,7 +1183,7 @@
     }
 
     .stat-chip .value {
-      font-size: 1.28rem;
+      font-size: 1.05rem;
       font-weight: 700;
       color: var(--show-cyan);
     }
@@ -1363,7 +1371,7 @@
 
     .roster-table th,
     .roster-table td {
-      padding: 0.62rem 0.75rem;
+      padding: 0.38rem 0.55rem;
       text-align: left;
       border-bottom: 1px solid rgba(230, 184, 0, 0.1);
       vertical-align: middle;
@@ -1432,6 +1440,7 @@
 
     @media (max-width: 900px) {
       .host-status { grid-template-columns: repeat(4, 1fr); }
+      .host-watch { grid-template-columns: 1fr; }
       .meta-slot:nth-child(3n + 1) { border-left: none; }
       .meta-slot { border-top: 1px solid rgba(230, 184, 0, 0.14); }
       .meta-slot:nth-child(-n + 3) { border-top: none; }
@@ -1512,28 +1521,55 @@
       color: var(--show-green);
     }
 
+    .host-watch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.45rem;
+      margin-bottom: 0.45rem;
+    }
+
+    .host-unsubmitted-panel,
     .host-message-panel {
-      margin-bottom: 0.85rem;
-      padding: 0.75rem 0.85rem;
+      margin: 0;
+      padding: 0.45rem 0.65rem;
       border: 1px solid rgba(230, 184, 0, 0.22);
       border-radius: calc(var(--radius) - 2px);
       background: var(--show-panel-raised);
+      min-width: 0;
     }
 
+    .host-unsubmitted-panel h2,
     .host-message-panel h2 {
-      margin: 0 0 0.55rem;
-      font-size: 0.68rem;
+      margin: 0 0 0.25rem;
+      font-size: 0.64rem;
       font-weight: 700;
       letter-spacing: 0.1em;
       text-transform: uppercase;
       color: var(--show-gold-soft);
     }
 
+    .host-unsubmitted-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.3rem;
+      min-height: 0;
+    }
+
+    .host-unsubmitted-chips.is-empty,
+    .host-message-queue.is-empty {
+      color: rgba(180, 198, 220, 0.72);
+      font-size: 0.78rem;
+    }
+
+    .host-message-panel {
+      margin-bottom: 0;
+    }
+
     .host-message-queue {
       display: flex;
       flex-direction: column;
-      gap: 0.45rem;
-      max-height: 180px;
+      gap: 0.35rem;
+      max-height: 96px;
       overflow-y: auto;
     }
 
@@ -1615,11 +1651,12 @@
             <button id="connectBtn" class="good" type="button">Pair screen</button>
             <button id="refreshBtn" class="secondary" type="button">Refresh</button>
           </div>
-          <p class="host-pair-hint">Set code is the 5-letter word players type.<br>Pair screen uses the 4 digits on the venue screen.</p>
+          <p class="host-pair-hint">Set code is the 5-letter word players type. Pair screen uses the 4 digits on the venue screen.</p>
           <div id="connectStatus" class="status"></div>
         </div>
       </div>
 
+      <div class="host-shortcuts">
       <nav class="host-links" id="hostLinks" aria-label="Open show pages">
         <a href="/play" target="_blank" rel="noopener noreferrer">Players</a>
         <a href="/" target="_blank" rel="noopener noreferrer">Site</a>
@@ -1627,6 +1664,13 @@
         <a href="/bingo/calls" target="_blank" rel="noopener noreferrer">Bingo</a>
         <a href="/rehearsal" target="_blank" rel="noopener noreferrer">Rehearsal</a>
       </nav>
+      <div class="host-tools-bar" aria-label="Setup and extras">
+        <button id="toolsWordsBtn" class="secondary" type="button" data-open-modal="wordsModal">Words</button>
+        <button class="secondary" type="button" data-open-modal="settingsModal">Settings</button>
+        <button class="secondary" type="button" data-open-modal="venueModal">Venue</button>
+        <button class="secondary" type="button" data-open-modal="bingoModal">Bingo</button>
+      </div>
+      </div>
 
       <div class="host-status" aria-label="Live session">
         <div class="meta-slot">
@@ -1647,6 +1691,7 @@
         </div>
       </div>
 
+      <div class="host-watch">
       <section class="host-unsubmitted-panel" aria-label="Players still waiting">
         <h2>Not in yet <span id="hostUnsubmittedCount"></span></h2>
         <div class="host-unsubmitted-chips is-empty" id="hostUnsubmittedList">Everyone is in.</div>
@@ -1656,12 +1701,6 @@
         <h2>Player messages</h2>
         <div class="host-message-queue is-empty" id="hostMessageQueue">No messages yet.</div>
       </section>
-
-      <div class="host-tools-bar" aria-label="Setup and extras">
-        <button id="toolsWordsBtn" class="secondary" type="button" data-open-modal="wordsModal">Words</button>
-        <button class="secondary" type="button" data-open-modal="settingsModal">Settings</button>
-        <button class="secondary" type="button" data-open-modal="venueModal">Venue</button>
-        <button class="secondary" type="button" data-open-modal="bingoModal">Bingo</button>
       </div>
 
       <div class="host-solve-fanfare" id="hostSolveFanfare" hidden aria-live="polite">
