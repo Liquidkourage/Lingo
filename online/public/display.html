@@ -2789,94 +2789,305 @@
       position: absolute;
       inset: 0;
       z-index: 45;
-      display: grid;
-      grid-template-rows: auto 1fr auto;
-      align-items: center;
-      justify-items: center;
-      padding: 4% 5% 5%;
+      padding: 22px 28px 40px;
       background:
-        radial-gradient(ellipse 70% 55% at 50% 42%, rgba(0, 48, 120, 0.92) 0%, rgba(0, 6, 18, 0.97) 72%);
-      text-align: center;
+        radial-gradient(ellipse 55% 48% at 32% 58%, rgba(16, 58, 140, 0.55) 0%, transparent 68%),
+        radial-gradient(ellipse 70% 36% at 50% 0%, rgba(30, 78, 170, 0.42) 0%, transparent 70%),
+        #010818;
+      overflow: hidden;
     }
 
     .bingo-display[hidden] {
       display: none !important;
     }
 
-    .bingo-display-kicker {
-      margin: 0;
-      font-size: 0.62em;
-      font-weight: 800;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
-      color: rgba(180, 220, 255, 0.88);
+    .bingo-board {
+      height: 100%;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      gap: 12px;
+      padding: 16px 22px 18px;
+      border-radius: 28px;
+      border: 3px solid rgba(255, 204, 0, 0.92);
+      background:
+        radial-gradient(ellipse 48% 70% at 28% 62%, rgba(12, 48, 120, 0.45) 0%, transparent 72%),
+        linear-gradient(180deg, rgba(8, 22, 58, 0.96) 0%, rgba(2, 8, 24, 0.98) 100%);
+      box-shadow:
+        inset 0 0 0 7px rgba(2, 8, 22, 0.92),
+        inset 0 0 0 9px rgba(70, 150, 255, 0.28),
+        0 0 28px rgba(40, 120, 255, 0.28);
     }
 
-    .bingo-display-last {
-      margin: 0.08em 0 0;
-      font-size: clamp(4em, 16cqw, 9em);
+    .bingo-board-head {
+      display: grid;
+      grid-template-columns: minmax(140px, 1fr) auto minmax(140px, 1fr);
+      align-items: end;
+      gap: 16px;
+    }
+
+    .bingo-display-kicker {
+      margin: 0 0 8px;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: rgba(190, 225, 255, 0.92);
+    }
+
+    .bingo-display-title {
+      margin: 0;
+      padding: 0 0.08em;
+      font-size: 92px;
       font-weight: 900;
-      line-height: 1;
-      letter-spacing: 0.06em;
-      color: var(--show-gold-hot);
-      text-shadow:
-        0 4px 0 #000,
-        0 0 48px rgba(255, 204, 0, 0.85);
+      line-height: 0.86;
+      letter-spacing: 0.14em;
+      background: linear-gradient(180deg, #fff8d0 0%, #ffd84a 42%, #c8961a 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.85)) drop-shadow(0 0 16px rgba(255, 204, 0, 0.45));
     }
 
     .bingo-display-progress {
-      margin: 0.45em 0 0;
-      font-size: clamp(1.05em, 3.2cqw, 1.55em);
+      margin: 0 0 10px;
+      justify-self: end;
+      font-size: 28px;
       font-weight: 900;
-      letter-spacing: 0.1em;
+      letter-spacing: 0.08em;
+      font-variant-numeric: tabular-nums;
       color: var(--show-cyan);
-      text-shadow:
-        0 2px 0 #000,
-        0 0 18px rgba(0, 212, 255, 0.75);
+      text-shadow: 0 2px 0 #000, 0 0 16px rgba(0, 212, 255, 0.65);
+      white-space: nowrap;
     }
 
-    .bingo-display-history {
+    .bingo-board-main {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 22px;
+    }
+
+    .bingo-call-frame {
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 18px 20px 16px;
+      border-radius: 22px;
+      border: 2px solid rgba(255, 214, 90, 0.78);
+      background:
+        radial-gradient(ellipse 70% 80% at 50% 58%, rgba(20, 70, 170, 0.45) 0%, rgba(2, 8, 24, 0.2) 72%),
+        rgba(0, 8, 24, 0.55);
+      box-shadow:
+        inset 0 0 40px rgba(40, 120, 255, 0.18),
+        0 0 24px rgba(40, 130, 255, 0.2);
+    }
+
+    .bingo-call-label {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin: 0;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: #ffe566;
+    }
+
+    .bingo-call-label::before,
+    .bingo-call-label::after {
+      content: "";
+      width: 64px;
+      height: 2px;
+      background: rgba(255, 204, 0, 0.85);
+    }
+
+    .bingo-display-last {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      margin: 0;
+      line-height: 0.86;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bingo-display-last.is-waiting .bingo-call-letter {
+      font-size: 64px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      text-shadow: 0 3px 0 #3a2800, 0 0 12px rgba(255, 204, 0, 0.5);
+    }
+
+    .bingo-call-letter {
+      font-size: 280px;
+      letter-spacing: 0.02em;
+      color: #ffe566;
+      text-shadow:
+        0 5px 0 #3a2800,
+        0 0 18px rgba(255, 204, 0, 0.75);
+    }
+
+    .bingo-call-dash {
+      font-size: 220px;
+      color: #f4f8ff;
+      text-shadow: 0 5px 0 #041018;
+    }
+
+    .bingo-call-dash[hidden] {
+      display: none !important;
+    }
+
+    .bingo-call-number {
+      font-size: 320px;
+      letter-spacing: -0.03em;
+      color: #f7fbff;
+      text-shadow:
+        0 6px 0 #041018,
+        0 0 22px rgba(90, 190, 255, 0.95),
+        0 0 48px rgba(40, 130, 255, 0.72);
+    }
+
+    .bingo-display-last.is-fresh .bingo-call-letter,
+    .bingo-display-last.is-fresh .bingo-call-number {
+      animation: bingo-call-pop 0.55s cubic-bezier(0.2, 0.9, 0.2, 1);
+    }
+
+    @keyframes bingo-call-pop {
+      0% { transform: scale(0.78); filter: brightness(1.7); }
+      100% { transform: scale(1); filter: none; }
+    }
+
+    .bingo-recent {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.45em;
       justify-content: center;
-      max-width: 96%;
-      margin-top: 0.95em;
+      gap: 8px 22px;
+      margin: 4px 0 0;
+      padding: 0;
+      list-style: none;
+      min-height: 0;
     }
 
-    .bingo-display-history span {
-      padding: 0.38em 0.78em;
-      border-radius: 999px;
-      border: 2px solid rgba(255, 204, 0, 0.5);
-      background: rgba(0, 0, 0, 0.55);
-      font-size: clamp(0.92em, 2.6cqw, 1.25em);
+    .bingo-recent:empty {
+      display: none;
+    }
+
+    .bingo-recent li {
+      font-size: 40px;
       font-weight: 900;
-      letter-spacing: 0.05em;
-      line-height: 1.1;
-      color: #f2f9ff;
-      text-shadow: 0 1px 0 #000;
-      box-shadow: 0 0 12px rgba(0, 180, 255, 0.2);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+      line-height: 1;
+      color: #f4f8ff;
+      text-shadow: 0 2px 0 #000;
     }
 
-    .bingo-display-history span.is-latest {
-      border-color: rgba(255, 220, 80, 0.98);
-      background: rgba(255, 204, 0, 0.32);
-      color: var(--show-gold-hot);
-      box-shadow: 0 0 18px rgba(255, 204, 0, 0.45);
+    .bingo-recent-letter {
+      color: #ffe566;
+    }
+
+    .bingo-flashboard {
+      min-height: 0;
+      min-width: 0;
+    }
+
+    .bingo-flash-cols {
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .bingo-flash-col {
+      min-height: 0;
+      display: grid;
+      grid-template-rows: 42px repeat(15, minmax(0, 1fr));
+      gap: 3px;
+    }
+
+    .bingo-flash-letter {
+      margin: 0;
+      display: grid;
+      place-items: center;
+      font-size: 32px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      line-height: 1;
+      color: #ffe566;
+      text-shadow: 0 2px 0 #000, 0 0 10px rgba(255, 204, 0, 0.45);
+    }
+
+    .bingo-flash-num {
+      display: grid;
+      place-items: center;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(232, 242, 255, 0.68);
+      font-size: 28px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .bingo-flash-num.is-called {
+      background: linear-gradient(180deg, #ffe566 0%, #f0b800 100%);
+      color: #1a1200;
+    }
+
+    .bingo-flash-num.is-current {
+      background: #f7fbff;
+      color: #071018;
+      box-shadow:
+        0 0 0 2px #7ec8ff,
+        0 0 14px rgba(80, 180, 255, 0.95);
+    }
+
+    .bingo-board-foot {
+      display: grid;
+      place-items: center;
+      min-height: 48px;
+    }
+
+    .bingo-display-tag {
+      margin: 0;
+      font-family: Georgia, "Palatino Linotype", Palatino, serif;
+      font-style: italic;
+      font-size: 36px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #ffe566;
+      text-shadow: 0 2px 0 #000, 0 0 12px rgba(255, 204, 0, 0.35);
+    }
+
+    .bingo-display-tag[hidden],
+    .bingo-display-winner[hidden] {
+      display: none !important;
     }
 
     .bingo-display-winner {
-      margin: 0.65em 0 0;
-      font-size: clamp(1.4em, 4.5cqw, 2.6em);
+      margin: 0;
+      max-width: 100%;
+      font-size: 40px;
       font-weight: 900;
-      letter-spacing: 0.04em;
-      color: var(--show-green);
-      text-shadow: 0 2px 0 #000, 0 0 24px rgba(61, 217, 122, 0.75);
-      animation: monarch-crown-pop 1.2s ease-in-out infinite;
+      line-height: 1.1;
+      letter-spacing: 0.02em;
+      text-align: center;
+      color: #7dff9a;
+      text-shadow: 0 2px 0 #000, 0 0 18px rgba(61, 217, 122, 0.7);
+      overflow-wrap: anywhere;
     }
 
-    .bingo-display-winner[hidden] {
-      display: none !important;
+    @media (prefers-reduced-motion: reduce) {
+      .bingo-display-last.is-fresh .bingo-call-letter,
+      .bingo-display-last.is-fresh .bingo-call-number {
+        animation: none;
+      }
     }
 
     .stage[data-show-bingo="true"] .live-chrome,
@@ -2884,7 +3095,9 @@
     .stage[data-show-bingo="true"] .live-score-rail,
     .stage[data-show-bingo="true"] .stats-row,
     .stage[data-show-bingo="true"] .player-board,
-    .stage[data-show-bingo="true"] .ui-topline {
+    .stage[data-show-bingo="true"] .ui-topline,
+    .stage[data-show-bingo="true"] .logo-wrap,
+    .stage[data-show-bingo="true"] .idle-deck {
       visibility: hidden;
       pointer-events: none;
     }
@@ -5816,11 +6029,29 @@
         <div class="universal-hud" id="universalHud" hidden></div>
 
         <div class="bingo-display" id="bingoDisplay" hidden aria-live="polite">
-          <p class="bingo-display-kicker"><span class="brand-typeo"><span class="brand-typeo-type">TYPE</span><span class="brand-typeo-hyphen">-</span><span class="brand-typeo-o">O</span></span> Bingo</p>
-          <p class="bingo-display-last" id="bingoLastCall">—</p>
-          <p class="bingo-display-progress" id="bingoProgress">0 / 75 calls</p>
-          <div class="bingo-display-history" id="bingoHistory"></div>
-          <p class="bingo-display-winner" id="bingoWinner" hidden></p>
+          <div class="bingo-board">
+            <header class="bingo-board-head">
+              <p class="bingo-display-kicker"><span class="brand-typeo"><span class="brand-typeo-type">TYPE</span><span class="brand-typeo-hyphen">-</span><span class="brand-typeo-o">O</span></span></p>
+              <h2 class="bingo-display-title">BINGO</h2>
+              <p class="bingo-display-progress" id="bingoProgress">0 of 75</p>
+            </header>
+            <div class="bingo-board-main">
+              <section class="bingo-call-frame" aria-label="Current call">
+                <p class="bingo-call-label"><span>Current call</span></p>
+                <p class="bingo-display-last" id="bingoLastCall">
+                  <span class="bingo-call-letter" id="bingoCallLetter">—</span><span class="bingo-call-dash" id="bingoCallDash" hidden>-</span><span class="bingo-call-number" id="bingoCallNumber"></span>
+                </p>
+                <ul class="bingo-recent" id="bingoRecent" aria-label="Recent calls"></ul>
+              </section>
+              <section class="bingo-flashboard" aria-label="Numbers called">
+                <div class="bingo-flash-cols" id="bingoFlashboard"></div>
+              </section>
+            </div>
+            <footer class="bingo-board-foot">
+              <p class="bingo-display-tag" id="bingoTag"><span aria-hidden="true">— ★ </span>Bingo finale<span aria-hidden="true"> ★ —</span></p>
+              <p class="bingo-display-winner" id="bingoWinner" hidden></p>
+            </footer>
+          </div>
         </div>
 
         <div class="live-chrome" id="liveChrome">
@@ -5961,8 +6192,13 @@
       universalHud: document.getElementById("universalHud"),
       bingoDisplay: document.getElementById("bingoDisplay"),
       bingoLastCall: document.getElementById("bingoLastCall"),
+      bingoCallLetter: document.getElementById("bingoCallLetter"),
+      bingoCallDash: document.getElementById("bingoCallDash"),
+      bingoCallNumber: document.getElementById("bingoCallNumber"),
       bingoProgress: document.getElementById("bingoProgress"),
-      bingoHistory: document.getElementById("bingoHistory"),
+      bingoRecent: document.getElementById("bingoRecent"),
+      bingoFlashboard: document.getElementById("bingoFlashboard"),
+      bingoTag: document.getElementById("bingoTag"),
       bingoWinner: document.getElementById("bingoWinner"),
       timerPanel: document.querySelector(".timer-panel"),
       timerLabel: document.getElementById("timerLabel"),
@@ -6108,7 +6344,7 @@
     const urlParams = new URLSearchParams(window.location.search);
     const DEMO_PLAYER_COUNT = Math.max(0, parseInt(urlParams.get("demo") || "0", 10) || 0);
     const DEMO_PHASE = (urlParams.get("phase") || "idle").toLowerCase();
-    const IS_DEMO = DEMO_PLAYER_COUNT > 0 || ["guessing", "results", "ended"].includes(DEMO_PHASE);
+    const IS_DEMO = DEMO_PLAYER_COUNT > 0 || ["guessing", "results", "ended", "bingo"].includes(DEMO_PHASE);
     const LOBBY_SORT = (urlParams.get("lobbySort") || "newest").toLowerCase();
     const KIOSK_MODE = ["1", "true", "yes"].includes((urlParams.get("kiosk") || "").toLowerCase())
       || ["1", "true", "yes"].includes((urlParams.get("fs") || "").toLowerCase());
@@ -6261,9 +6497,49 @@
       });
     }
 
+    function bingoLetterForNumber(number) {
+      const value = Number(number);
+      if (value <= 15) return "B";
+      if (value <= 30) return "I";
+      if (value <= 45) return "N";
+      if (value <= 60) return "G";
+      return "O";
+    }
+
+    function parseBingoCall(label) {
+      const text = String(label || "").trim().toUpperCase();
+      const match = text.match(/^([BINGO])\s*[- ]\s*(\d{1,2})$/);
+      if (!match) return null;
+      const number = Number(match[2]);
+      if (!number || number > 75) return null;
+      return { letter: match[1], number };
+    }
+
+    function buildDemoBingo() {
+      const winner = urlParams.get("winner") === "1";
+      const requested = urlParams.get("calls");
+      const pool = [12, 19, 34, 71, 4, 28, 46, 63, 8, 22, 41, 55, 3, 17, 39, 66, 11, 57];
+      const count = requested == null
+        ? pool.length
+        : Math.max(0, Math.min(pool.length, parseInt(requested, 10) || 0));
+      const calledNumbers = pool.slice(0, count);
+      const called = calledNumbers.map((number) => `${bingoLetterForNumber(number)}-${number}`);
+      return {
+        gameId: "demo-bingo",
+        callsMade: calledNumbers.length,
+        totalCalls: 75,
+        lastCall: called[called.length - 1] || null,
+        called,
+        calledNumbers,
+        hasWinner: winner && calledNumbers.length > 0,
+        winnerDisplayName: winner && calledNumbers.length > 0 ? DEMO_CHAMPION : "",
+      };
+    }
+
     function buildDemoState() {
       const count = DEMO_PLAYER_COUNT || 8;
-      const phase = DEMO_PHASE === "idle" ? "idle" : DEMO_PHASE;
+      const phase = DEMO_PHASE === "bingo" || DEMO_PHASE === "idle" ? "idle" : DEMO_PHASE;
+      const bingoDemo = DEMO_PHASE === "bingo";
       const base = {
         phase,
         roundNumber: phase === "idle" ? 0 : 3,
@@ -6281,6 +6557,8 @@
         publicLetterMask: phase === "idle" ? "" : "L.N.O",
         publicKnownLetters: phase === "idle" || phase === "ended" ? "" : "GT",
         publicAbsentLetters: phase === "idle" || phase === "ended" ? "" : "BKR",
+        mode: bingoDemo ? "bingo" : "lingo",
+        bingo: bingoDemo ? buildDemoBingo() : null,
         playerCardLayout: "portrait",
         guessWindowSeconds: 100,
         resultsWindowSeconds: 20,
@@ -8629,6 +8907,51 @@
       return Boolean(state?.bingo?.gameId) && state.mode === "bingo";
     }
 
+    let lastBingoCallLabel = "";
+
+    function ensureBingoFlashboard() {
+      if (els.bingoFlashboard.childElementCount) return;
+      ["B", "I", "N", "G", "O"].forEach((letter, column) => {
+        const col = document.createElement("div");
+        col.className = "bingo-flash-col";
+        const head = document.createElement("p");
+        head.className = "bingo-flash-letter";
+        head.textContent = letter;
+        col.appendChild(head);
+        for (let step = 1; step <= 15; step += 1) {
+          const number = column * 15 + step;
+          const cell = document.createElement("span");
+          cell.className = "bingo-flash-num";
+          cell.dataset.number = String(number);
+          cell.textContent = String(number);
+          col.appendChild(cell);
+        }
+        els.bingoFlashboard.appendChild(col);
+      });
+    }
+
+    function renderBingoRecent(labels) {
+      els.bingoRecent.replaceChildren();
+      const prior = labels.slice(0, -1).slice(-4);
+      prior.forEach((label) => {
+        const parsed = parseBingoCall(label);
+        const item = document.createElement("li");
+        if (!parsed) {
+          item.textContent = String(label || "");
+        } else {
+          const letter = document.createElement("span");
+          letter.className = "bingo-recent-letter";
+          letter.textContent = parsed.letter;
+          const dash = document.createElement("span");
+          dash.textContent = "-";
+          const number = document.createElement("span");
+          number.textContent = String(parsed.number);
+          item.append(letter, dash, number);
+        }
+        els.bingoRecent.appendChild(item);
+      });
+    }
+
     function renderBingo(state) {
       const show = shouldShowBingo(state);
       els.bingoDisplay.hidden = !show;
@@ -8636,31 +8959,61 @@
         els.stage.dataset.showBingo = "true";
       } else {
         delete els.stage.dataset.showBingo;
-      }
-      if (!show) {
         return;
       }
 
       const bingo = state.bingo;
-      els.bingoLastCall.textContent = bingo.lastCall || "—";
-      els.bingoProgress.textContent = `${bingo.callsMade || 0} / ${bingo.totalCalls || 75} calls`;
+      const calledLabels = Array.isArray(bingo.called) ? bingo.called : [];
+      const calledNumbers = (Array.isArray(bingo.calledNumbers) && bingo.calledNumbers.length
+        ? bingo.calledNumbers
+        : calledLabels.map((label) => parseBingoCall(label)?.number).filter(Boolean)
+      ).map((number) => Number(number));
+      const current = parseBingoCall(bingo.lastCall) || (
+        calledNumbers.length
+          ? {
+            letter: bingoLetterForNumber(calledNumbers[calledNumbers.length - 1]),
+            number: calledNumbers[calledNumbers.length - 1],
+          }
+          : null
+      );
+      const label = current ? `${current.letter}-${current.number}` : "";
 
-      els.bingoHistory.replaceChildren();
-      const called = Array.isArray(bingo.called) ? bingo.called : [];
-      const recent = called.slice(-10).reverse();
-      recent.forEach((label, index) => {
-        const chip = document.createElement("span");
-        chip.textContent = label;
-        if (index === 0) {
-          chip.classList.add("is-latest");
-        }
-        els.bingoHistory.appendChild(chip);
+      els.bingoCallLetter.textContent = current ? current.letter : "Stand by";
+      els.bingoCallDash.hidden = !current;
+      els.bingoCallNumber.textContent = current ? String(current.number) : "";
+      els.bingoLastCall.classList.toggle("is-waiting", !current);
+      if (label && label !== lastBingoCallLabel) {
+        els.bingoLastCall.classList.remove("is-fresh");
+        void els.bingoLastCall.offsetWidth;
+        els.bingoLastCall.classList.add("is-fresh");
+      } else if (!label) {
+        els.bingoLastCall.classList.remove("is-fresh");
+      }
+      lastBingoCallLabel = label;
+
+      const made = Number(bingo.callsMade || calledNumbers.length || 0);
+      const total = Number(bingo.totalCalls || 75);
+      els.bingoProgress.textContent = `${made} of ${total}`;
+
+      renderBingoRecent(calledLabels.length ? calledLabels : calledNumbers.map(
+        (number) => `${bingoLetterForNumber(number)}-${number}`,
+      ));
+
+      ensureBingoFlashboard();
+      const calledSet = new Set(calledNumbers);
+      const currentNumber = current ? current.number : 0;
+      els.bingoFlashboard.querySelectorAll(".bingo-flash-num").forEach((cell) => {
+        const number = Number(cell.dataset.number);
+        cell.classList.toggle("is-current", number === currentNumber);
+        cell.classList.toggle("is-called", calledSet.has(number) && number !== currentNumber);
       });
 
       if (bingo.hasWinner && bingo.winnerDisplayName) {
+        els.bingoTag.hidden = true;
         els.bingoWinner.hidden = false;
         els.bingoWinner.textContent = `${bingo.winnerDisplayName} wins Bingo!`;
       } else {
+        els.bingoTag.hidden = false;
         els.bingoWinner.hidden = true;
         els.bingoWinner.textContent = "";
       }
