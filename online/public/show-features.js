@@ -121,6 +121,11 @@
   const TWEEN_RISE_STEPS = 14;
   const TWEEN_SIT_STEPS = 14;
   const TWEEN_PAW_STEPS = 10;
+  const UPRIGHT_SPEED = 900;
+  const UPRIGHT_WOBBLE_PERIOD = 450;
+  const HUG_HIP_X = 74;
+  const HUG_HIP_Y = 106;
+  const HUG_SPLIT_Y = 108;
   const WILLO_ATLAS = {
     full: "/assets/willo/willo-atlas.png?v=1",
     carry: "/assets/willo/carry-loop-atlas.png?v=1",
@@ -385,6 +390,15 @@
     let pendingMode = "carry";
     let blend = null;
     let offered = null;
+    let offerStep = 0;
+    let plantSteps = 0;
+    let wobblePhase = 0;
+    let wobbleAngle = 0;
+    let prevWobbleAngle = 0;
+    let wobbleSway = 0;
+    let prevWobbleSway = 0;
+    let wobbleBob = 0;
+    let prevWobbleBob = 0;
     const safety = window.setTimeout(
       finish,
       reduced ? 1600 : 4000 + targets.length * (900 + giftCount * 700),
@@ -465,9 +479,46 @@
       paintedKey = "";
     }
 
-    function paintSprite(blendAmount) {
+    function paintUpright(view) {
+      const which = doggoReel.hugOpen.length ? "hugOpen" : "hugHold";
+      const pose = poseMetrics(which);
+      const bitmap = poseBitmap(which, 0);
+      if (sprite.width !== pose.w || sprite.height !== pose.h) {
+        sprite.width = pose.w;
+        sprite.height = pose.h;
+      }
+      paintedKey = "";
+      const ctx = sprite.getContext("2d", { alpha: true });
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.clearRect(0, 0, pose.w, pose.h);
+      if (!bitmap) return;
+      const split = HUG_SPLIT_Y;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, split - 12, pose.w, pose.h - split + 12);
+      ctx.clip();
+      ctx.drawImage(bitmap, -view.sway * 0.28, 0, pose.w, pose.h);
+      ctx.restore();
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(-6, -8, pose.w + 12, split + 14);
+      ctx.clip();
+      ctx.translate(HUG_HIP_X, HUG_HIP_Y);
+      ctx.rotate(view.angle);
+      ctx.translate(view.sway, view.bob);
+      ctx.translate(-HUG_HIP_X, -HUG_HIP_Y);
+      ctx.drawImage(bitmap, 0, 0, pose.w, pose.h);
+      ctx.restore();
+    }
+
+    function paintSprite(blendAmount, wobbleView) {
       if (blend && blendAmount != null) {
         paintBlend(blendAmount);
+        return;
+      }
+      if (wobbleView && wobbleView.on) {
+        paintUpright(wobbleView);
         return;
       }
       const key = `${dogWhich}:${dogIndex}`;
@@ -548,7 +599,15 @@
     }
 
     function hugPawPoint() {
-      return poseStagePoint("hugOpen", HUG_PAW_X, HUG_PAW_Y);
+      const pose = poseMetrics("hugOpen");
+      const dx = HUG_PAW_X - HUG_HIP_X + wobbleSway;
+      const dy = HUG_PAW_Y - HUG_HIP_Y + wobbleBob;
+      const cos = Math.cos(wobbleAngle);
+      const sin = Math.sin(wobbleAngle);
+      return {
+        x: footX - pose.footX + HUG_HIP_X + dx * cos - dy * sin,
+        y: footY - pose.footY + HUG_HIP_Y + dx * sin + dy * cos,
+      };
     }
 
     function offerBall(from, to) {
@@ -566,6 +625,7 @@
         toX: to.x,
         toY: to.y,
         landed: false,
+        ready: false,
       };
       loose.push(ball);
       offered = ball;
@@ -733,44 +793,102 @@
       offerBall(walkMouthPoint(), hugPawPoint());
     }
 
-    function beginFetch() {
-      dropPhase = "fetch";
-      modeSteps = 0;
-      offerBall(hugMouthPoint(), hugPawPoint());
+    function beginFetch(travel) {
+      dropPhase = travel ? "upright" : "fetch";
+      offerStep = 0;
+      plantSteps = 0;
+      showDog(doggoReel.hugOpen.length ? "hugOpen" : "hugHold", 0);
+      const paw = hugPawPoint();
+      offerBall({ x: paw.x - 16, y: paw.y + 26 }, paw);
     }
 
     function beginSit() {
-      pendingMode = nextDrop >= targets.length ? "empty" : "carry";
+      pendingMode = "leave";
       dropPhase = "sit";
-      const down = doggoReel.walk.length ? "walk" : "carry";
+      const down = doggoReel.carry.length ? "carry" : "walk";
       startBlend(dogWhich, dogIndex, down, walkFrame(), TWEEN_SIT_STEPS, "sit");
     }
 
     function finishGift() {
       const spot = targets[nextDrop];
       spot.giftIndex = (spot.giftIndex || 0) + 1;
-      if (spot.giftIndex < giftCount) {
-        released = false;
-        if (doggoReel.hugOpen.length || doggoReel.hugHold.length) {
-          beginFetch();
-        } else {
+      released = false;
+      const canStand = doggoReel.hugOpen.length || doggoReel.hugHold.length;
+      if (!canStand) {
+        if (spot.giftIndex < giftCount) {
           dropPhase = "plain";
           modeSteps = 0;
-          released = false;
+          return;
         }
+        nextDrop += 1;
+        mode = nextDrop >= targets.length ? "leave" : "carry";
+        dropPhase = "";
+        if (mode === "leave") emptySteps = 0;
+        return;
+      }
+      if (spot.giftIndex < giftCount) {
+        beginFetch(false);
         return;
       }
       nextDrop += 1;
-      if (doggoReel.hugOpen.length || doggoReel.hugHold.length) {
+      if (nextDrop >= targets.length) {
         beginSit();
         return;
       }
-      if (nextDrop >= targets.length) {
-        mode = "empty";
-        emptySteps = 0;
-      } else {
-        mode = "carry";
+      beginFetch(true);
+    }
+
+    function onHindLegs() {
+      return mode === "drop" && (dropPhase === "upright" || dropPhase === "fetch");
+    }
+
+    function updateWobble() {
+      if (!onHindLegs()) {
+        wobbleAngle = 0;
+        wobbleSway = 0;
+        wobbleBob = 0;
+        return;
       }
+      const stride = footX - prevFootX;
+      if (Math.abs(stride) > 0.2) {
+        wobblePhase += (stride / UPRIGHT_WOBBLE_PERIOD) * Math.PI * 2;
+      } else {
+        wobblePhase += 0.22;
+      }
+      const lean = Math.sin(wobblePhase);
+      wobbleAngle = lean * 0.05;
+      wobbleSway = lean * 2.8;
+      wobbleBob = -Math.abs(Math.sin(wobblePhase)) * 1.7;
+    }
+
+    function stickOffer() {
+      if (!offered || offered.mode !== "offer") return;
+      const paw = hugPawPoint();
+      if (!offered.ready) {
+        offerStep += 1;
+        offered.toX = paw.x;
+        offered.toY = paw.y;
+        syncOffer(Math.min(1, offerStep / TWEEN_PAW_STEPS));
+        if (offerStep >= TWEEN_PAW_STEPS) offered.ready = true;
+        return;
+      }
+      offered.prevX = offered.x;
+      offered.prevY = offered.y;
+      offered.x = paw.x;
+      offered.y = paw.y;
+    }
+
+    function releaseIfPlanted(spot) {
+      if (!spot || !offered || !offered.ready) return;
+      const steppedIn = footX - prevFootX > 0.2;
+      if (!steppedIn) {
+        plantSteps += 1;
+        if (plantSteps < 8) return;
+      }
+      releaseOffered(spot);
+      plantSteps = 0;
+      offerStep = 0;
+      finishGift();
     }
 
     function stepDrop() {
@@ -779,37 +897,25 @@
         syncOffer(blend ? blend.t : 1);
         if (rose) {
           finishBlend();
-          syncOffer(1);
-          dropPhase = "hold";
-          modeSteps = 0;
+          if (offered) {
+            offered.ready = true;
+            syncOffer(1);
+          }
+          dropPhase = "upright";
+          plantSteps = 0;
+          showDog(doggoReel.hugOpen.length ? "hugOpen" : "hugHold", 0);
         }
         return;
       }
-      if (dropPhase === "fetch") {
-        modeSteps += 1;
-        syncOffer(Math.min(1, modeSteps / TWEEN_PAW_STEPS));
-        if (modeSteps >= TWEEN_PAW_STEPS) {
-          syncOffer(1);
-          dropPhase = "hold";
-          modeSteps = 0;
-        }
-        return;
-      }
-      if (dropPhase === "hold") {
+      if (dropPhase === "fetch" || dropPhase === "upright") {
         showDog(doggoReel.hugOpen.length ? "hugOpen" : "hugHold", 0);
-        modeSteps += 1;
-        if (modeSteps >= HUG_HOLD_STEPS) {
-          releaseOffered(targets[nextDrop]);
-          released = true;
-          dropPhase = "show";
-          modeSteps = 0;
+        stickOffer();
+        const spot = targets[nextDrop];
+        if (!spot) {
+          beginSit();
+          return;
         }
-        return;
-      }
-      if (dropPhase === "show") {
-        showDog(doggoReel.hugOpen.length ? "hugOpen" : "hugHold", 0);
-        modeSteps += 1;
-        if (modeSteps >= HUG_OPEN_STEPS) finishGift();
+        if (footX >= releaseFootX(spot) - 0.5) releaseIfPlanted(spot);
         return;
       }
       if (dropPhase === "sit") {
@@ -817,7 +923,7 @@
           finishBlend();
           mode = pendingMode;
           dropPhase = "";
-          if (mode === "empty") emptySteps = 0;
+          if (mode === "leave") emptySteps = 0;
         }
         return;
       }
@@ -832,8 +938,16 @@
 
     function simulate() {
       prevFootX = footX;
-      if (mode === "carry" || mode === "empty") {
+      prevWobbleAngle = wobbleAngle;
+      prevWobbleSway = wobbleSway;
+      prevWobbleBob = wobbleBob;
+      if (mode === "carry" || mode === "leave" || mode === "empty") {
         footX += WILLO_WALK_SPEED * DOGGO_SIM_MS / 1000;
+      } else if (mode === "drop" && dropPhase === "upright") {
+        const spot = targets[nextDrop];
+        if (spot && footX < releaseFootX(spot)) {
+          footX = Math.min(releaseFootX(spot), footX + UPRIGHT_SPEED * DOGGO_SIM_MS / 1000);
+        }
       }
 
       if (mode === "carry" && nextDrop < targets.length && footX >= releaseFootX(targets[nextDrop])) {
@@ -842,20 +956,37 @@
         beginRise();
       }
 
+      updateWobble();
+
       if (mode === "drop") {
         stepDrop();
-      } else if (mode === "carry") {
+      } else if (mode === "carry" || mode === "leave") {
         showDog("carry", walkFrame());
+        if (mode === "leave") {
+          emptySteps += 1;
+          const settled = loose.every((ball) => ball.landed);
+          if (footX > 1980 && settled && emptySteps > 24) finish();
+        }
       } else {
         showDog("walk", walkFrame());
         emptySteps += 1;
         const settled = loose.every((ball) => ball.landed);
-        if (footX > 1980 && settled && emptySteps > 24) {
-          finish();
-        }
+        if (footX > 1980 && settled && emptySteps > 24) finish();
       }
 
       stepBalls();
+    }
+
+    function pawAt(atFoot, angle, sway, bob) {
+      const pose = poseMetrics("hugOpen");
+      const dx = HUG_PAW_X - HUG_HIP_X + sway;
+      const dy = HUG_PAW_Y - HUG_HIP_Y + bob;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      return {
+        x: atFoot - pose.footX + HUG_HIP_X + dx * cos - dy * sin,
+        y: footY - pose.footY + HUG_HIP_Y + dx * sin + dy * cos,
+      };
     }
 
     function render(alpha) {
@@ -863,10 +994,20 @@
       const blendAmount = blend
         ? blend.prevT + (blend.t - blend.prevT) * alpha
         : null;
-      paintSprite(blendAmount);
-      placeActor(prevFootX + (footX - prevFootX) * alpha);
+      const wobbling = !blend && (dropPhase === "upright" || dropPhase === "fetch");
+      const angle = prevWobbleAngle + (wobbleAngle - prevWobbleAngle) * alpha;
+      const sway = prevWobbleSway + (wobbleSway - prevWobbleSway) * alpha;
+      const bob = prevWobbleBob + (wobbleBob - prevWobbleBob) * alpha;
+      paintSprite(blendAmount, wobbling ? { on: true, angle, sway, bob } : null);
+      const drawFoot = prevFootX + (footX - prevFootX) * alpha;
+      placeActor(drawFoot);
       loose.forEach((ball) => {
         if (!ball.el) return;
+        if (ball.mode === "offer" && ball.ready && wobbling) {
+          const paw = pawAt(drawFoot, angle, sway, bob);
+          placeBall(ball, paw.x, paw.y);
+          return;
+        }
         const y = ball.prevY + (ball.y - ball.prevY) * alpha;
         const x = ball.prevX + (ball.x - ball.prevX) * alpha;
         placeBall(ball, x, y);
