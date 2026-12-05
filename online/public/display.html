@@ -2511,15 +2511,6 @@
       height: 100%;
     }
 
-    .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-crown,
-    .stage[data-phase="results"] .player-card[data-phone="true"] .player-crown,
-    .stage[data-phase="ended"] .player-card[data-phone="true"] .player-crown {
-      top: 0.78em;
-      left: 0.42em;
-      width: clamp(16px, 14cqw, 26px);
-      height: clamp(16px, 14cqw, 26px);
-    }
-
     .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-ambassador-badge,
     .stage[data-phase="results"] .player-card[data-phone="true"] .player-ambassador-badge,
     .stage[data-phase="ended"] .player-card[data-phone="true"] .player-ambassador-badge {
@@ -3985,9 +3976,6 @@
       filter: none;
     }
 
-    .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-crown,
-    .stage[data-phase="results"] .player-card[data-phone="true"] .player-crown,
-    .stage[data-phase="ended"] .player-card[data-phone="true"] .player-crown,
     .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-ambassador-badge,
     .stage[data-phase="results"] .player-card[data-phone="true"] .player-ambassador-badge,
     .stage[data-phase="ended"] .player-card[data-phone="true"] .player-ambassador-badge {
@@ -5259,7 +5247,6 @@
       text-shadow: none;
     }
 
-    .stage[data-phase="idle"] .player-card[data-phone="true"] .player-crown,
     .stage[data-phase="idle"] .player-card[data-phone="true"] .player-ambassador-badge {
       top: 0.78em;
       right: auto;
@@ -5267,6 +5254,30 @@
       width: clamp(16px, 14cqw, 26px);
       height: clamp(16px, 14cqw, 26px);
       z-index: 5;
+    }
+
+    .stage[data-phase="idle"] .player-card[data-phone="true"] .player-crown,
+    .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-crown,
+    .stage[data-phase="results"] .player-card[data-phone="true"] .player-crown,
+    .stage[data-phase="ended"] .player-card[data-phone="true"] .player-crown {
+      top: 12.6%;
+      left: 50%;
+      right: auto;
+      width: clamp(28px, 24cqw, 46px);
+      height: clamp(28px, 24cqw, 46px);
+      translate: -50% 0;
+      z-index: 6;
+      filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 8px rgba(255, 204, 0, 0.55));
+    }
+
+    .stage[data-phase="idle"] .player-card[data-phone="true"][data-monarch="true"] .phone-screen {
+      padding-top: 32%;
+    }
+
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-monarch="true"] .phone-screen,
+    .stage[data-phase="results"] .player-card[data-phone="true"][data-monarch="true"] .phone-screen,
+    .stage[data-phase="ended"] .player-card[data-phone="true"][data-monarch="true"] .phone-screen {
+      padding-top: 34%;
     }
 
     .stage[data-phase="idle"] .player-card[data-phone="true"][data-lingo-ambassador="true"],
