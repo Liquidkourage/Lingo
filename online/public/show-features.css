@@ -123,33 +123,86 @@
   overflow: hidden;
 }
 
+.ballsplosion-dog-walk {
+  position: absolute;
+  left: 0;
+  top: var(--dog-top, 250px);
+  width: var(--dog-width, 640px);
+  z-index: 2;
+  transform: translate3d(calc(var(--dog-width, 640px) * -1), 0, 0);
+  filter: drop-shadow(0 18px 14px rgba(0, 0, 0, 0.45));
+}
+
+.ballsplosion-overlay.is-active .ballsplosion-dog-walk {
+  animation: communism-dog-cross 3.4s linear forwards;
+}
+
+.ballsplosion-overlay.is-reduced .ballsplosion-dog-walk {
+  animation: none;
+  transform: translate3d(calc((1920px - var(--dog-width, 640px)) / 2), 0, 0);
+}
+
+.ballsplosion-dog {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ballsplosion-overlay.is-active:not(.is-reduced) .ballsplosion-dog {
+  animation: communism-dog-bob 0.36s ease-in-out infinite;
+}
+
+@keyframes communism-dog-cross {
+  from { transform: translate3d(calc(var(--dog-width, 640px) * -1), 0, 0); }
+  to { transform: translate3d(1920px, 0, 0); }
+}
+
+@keyframes communism-dog-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-16px); }
+}
+
 .ballsplosion-overlay.is-active .ballsplosion-ball {
-  animation: ballsplosion-fly 1.4s ease-out forwards;
+  animation: ballsplosion-fly 0.62s ease-in forwards;
 }
 
 .ballsplosion-ball {
   position: absolute;
-  width: 2.4em;
-  height: 2.4em;
+  z-index: 3;
+  width: 72px;
+  height: 72px;
+  margin: 0;
   border-radius: 50%;
-  background: radial-gradient(circle at 30% 30%, #fff 0%, #ffcc00 35%, #e6a800 100%);
-  border: 2px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 0 18px rgba(255, 204, 0, 0.85);
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  background: radial-gradient(circle at 32% 30%, #fff 0%, #ffcc00 42%, #c8961a 100%);
+  box-shadow: 0 0 18px rgba(255, 204, 0, 0.75);
   opacity: 0;
 }
 
 @keyframes ballsplosion-fly {
   0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.2);
-  }
-  15% {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1.1);
+    transform: translate(-50%, -20%) scale(0.8);
   }
   100% {
     opacity: 0;
-    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.5);
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.72);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ballsplosion-overlay.is-active .ballsplosion-dog-walk,
+  .ballsplosion-overlay.is-active .ballsplosion-dog,
+  .ballsplosion-overlay.is-active .ballsplosion-ball {
+    animation: none;
+  }
+
+  .ballsplosion-overlay.is-active .ballsplosion-dog-walk {
+    transform: translate3d(calc((1920px - var(--dog-width, 640px)) / 2), 0, 0);
+  }
+
+  .ballsplosion-ball {
+    opacity: 1;
   }
 }
 
