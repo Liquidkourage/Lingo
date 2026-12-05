@@ -554,6 +554,53 @@
       margin-top: 0.65rem;
     }
 
+    .show-archive-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .show-archive-card {
+      border: var(--stroke) solid rgba(62, 200, 232, 0.28);
+      border-radius: var(--radius);
+      background: var(--show-panel-raised);
+      padding: 10px 12px;
+    }
+
+    .show-archive-toggle {
+      width: 100%;
+      min-height: 44px;
+      text-align: left;
+      white-space: normal;
+    }
+
+    .show-archive-detail {
+      margin-top: 8px;
+    }
+
+    .show-archive-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .show-archive-table th,
+    .show-archive-table td {
+      text-align: left;
+      padding: 0.28rem 0.4rem;
+      border-bottom: 1px solid rgba(232, 238, 248, 0.08);
+    }
+
+    .show-archive-table th:nth-child(n+2),
+    .show-archive-table td:nth-child(n+2) {
+      text-align: right;
+    }
+
+    .show-archive-rounds {
+      margin: 8px 0 0;
+      padding-left: 1.1rem;
+    }
+
     .show-tools-grid {
       display: grid;
       grid-template-columns: 1fr 1fr auto;
@@ -1669,6 +1716,7 @@
         <button class="secondary" type="button" data-open-modal="settingsModal">Settings</button>
         <button class="secondary" type="button" data-open-modal="venueModal">Venue</button>
         <button class="secondary" type="button" data-open-modal="bingoModal">Bingo</button>
+        <button class="secondary" type="button" data-open-modal="showsModal">Past shows</button>
       </div>
       </div>
 
@@ -1991,6 +2039,21 @@
         </div>
         <div id="bingoHostStatus" class="status"></div>
         <p id="bingoPlayerLink" class="panel-copy" style="word-break:break-all;margin-top:0.5rem;"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="host-modal" id="showsModal" hidden>
+    <div class="host-modal-backdrop" data-close-modal></div>
+    <div class="host-modal-dialog host-modal-dialog--wide" role="dialog" aria-modal="true" aria-labelledby="showsModalTitle">
+      <div class="host-modal-header">
+        <h2 id="showsModalTitle">Past shows</h2>
+        <button class="secondary" type="button" data-close-modal>Close</button>
+      </div>
+      <div class="host-modal-body">
+        <p class="panel-copy">Each night keeps who played, their balls, the words, and the bingo winner. New session and Hard reset file the night. The room that is still open stays at the top.</p>
+        <div id="showArchiveStatus" class="status"></div>
+        <div class="show-archive-list" id="showArchiveList"></div>
       </div>
     </div>
   </div>
@@ -3143,6 +3206,120 @@
       }
     }
 
+    let showArchiveRows = [];
+    let openShowArchiveId = null;
+
+    function formatShowStamp(iso) {
+      const date = new Date(iso);
+      if (Number.isNaN(date.getTime())) return '';
+      return date.toLocaleString(undefined, {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      });
+    }
+
+    function renderShowArchive() {
+      const list = document.getElementById('showArchiveList');
+      if (!list) return;
+      list.replaceChildren();
+      if (!showArchiveRows.length) {
+        const empty = document.createElement('p');
+        empty.className = 'panel-copy';
+        empty.textContent = 'No nights saved yet. Once people are in the room, tonight shows up here.';
+        list.appendChild(empty);
+        return;
+      }
+      showArchiveRows.forEach((show) => {
+        const card = document.createElement('article');
+        card.className = 'show-archive-card';
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'secondary show-archive-toggle';
+        const when = formatShowStamp(show.endedAt || show.startedAt);
+        const code = show.joinCode || 'No join code';
+        const people = `${show.players.length} player${show.players.length === 1 ? '' : 's'}`;
+        const rounds = `${show.rounds.length} round${show.rounds.length === 1 ? '' : 's'}`;
+        const stateLabel = show.inProgress ? 'Still open' : 'Filed';
+        const bingo = show.bingoWinner ? ` · Bingo ${show.bingoWinner}` : '';
+        toggle.textContent = `${stateLabel} · ${when} · ${code} · ${people} · ${rounds}${bingo}`;
+        toggle.setAttribute('aria-expanded', openShowArchiveId === show.id ? 'true' : 'false');
+        toggle.addEventListener('click', () => {
+          openShowArchiveId = openShowArchiveId === show.id ? null : show.id;
+          renderShowArchive();
+        });
+        card.appendChild(toggle);
+        if (openShowArchiveId === show.id) {
+          const detail = document.createElement('div');
+          detail.className = 'show-archive-detail';
+          const table = document.createElement('table');
+          table.className = 'show-archive-table';
+          const head = document.createElement('thead');
+          const headRow = document.createElement('tr');
+          ['Player', 'Balls', 'Solves', 'Guesses'].forEach((label) => {
+            const cell = document.createElement('th');
+            cell.textContent = label;
+            headRow.appendChild(cell);
+          });
+          head.appendChild(headRow);
+          table.appendChild(head);
+          const body = document.createElement('tbody');
+          if (!show.players.length) {
+            const emptyRow = document.createElement('tr');
+            const cell = document.createElement('td');
+            cell.colSpan = 4;
+            cell.textContent = 'No players filed.';
+            emptyRow.appendChild(cell);
+            body.appendChild(emptyRow);
+          }
+          show.players.forEach((player) => {
+            const row = document.createElement('tr');
+            [player.displayName, player.balls, player.solves, player.guesses].forEach((value) => {
+              const cell = document.createElement('td');
+              cell.textContent = String(value);
+              row.appendChild(cell);
+            });
+            body.appendChild(row);
+          });
+          table.appendChild(body);
+          detail.appendChild(table);
+          if (show.rounds.length) {
+            const roundsList = document.createElement('ul');
+            roundsList.className = 'show-archive-rounds';
+            show.rounds.forEach((round) => {
+              const item = document.createElement('li');
+              const who = round.solvers.length ? round.solvers.join(', ') : 'no solve';
+              item.textContent = `${round.word || `Round ${round.roundNumber}`} — ${who}`;
+              roundsList.appendChild(item);
+            });
+            detail.appendChild(roundsList);
+          }
+          card.appendChild(detail);
+        }
+        list.appendChild(card);
+      });
+    }
+
+    async function loadShowArchive() {
+      const status = document.getElementById('showArchiveStatus');
+      if (status) {
+        status.textContent = '';
+        status.className = 'status';
+      }
+      const response = await adminFetch('/api/admin/shows');
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.ok) {
+        throw new Error(payload.error || 'Could not load past shows.');
+      }
+      showArchiveRows = Array.isArray(payload.shows) ? payload.shows : [];
+      if (openShowArchiveId && !showArchiveRows.some((show) => show.id === openShowArchiveId)) {
+        openShowArchiveId = null;
+      }
+      renderShowArchive();
+    }
+
     function openHostModal(modalId) {
       const modal = document.getElementById(modalId);
       if (!modal) return;
@@ -3155,6 +3332,15 @@
       }
       if (modalId === 'bingoModal') {
         loadBingoHostPlayers().catch(() => {});
+      }
+      if (modalId === 'showsModal') {
+        loadShowArchive().catch((error) => {
+          const status = document.getElementById('showArchiveStatus');
+          if (status) {
+            status.textContent = error.message || 'Could not load past shows.';
+            status.className = 'status error';
+          }
+        });
       }
     }
 
@@ -3646,7 +3832,7 @@
       'create-session',
       {},
       'Created a fresh online session.',
-      { confirmMessage: 'Create a new session? Players must re-join on their phones.' },
+      { confirmMessage: 'Create a new session? Tonight is saved in Past shows, and players must re-join on their phones.' },
     ));
     els.setWordBtn.addEventListener('click', () => setWordFromHost().catch((error) => {
       setStatus(els.actionStatus, error.message || 'Could not set word.', 'error');
@@ -3746,7 +3932,7 @@
       setStatus(els.actionStatus, error.message || 'Could not reset round.', 'error');
     }));
     els.resetSessionBtn.addEventListener('click', async () => {
-      if (!window.confirm('Hard reset the backend session?')) return;
+      if (!window.confirm('Hard reset the room? Tonight is saved in Past shows, and everyone has to join again.')) return;
       await runAction('reset-session', {}, 'Session reset.');
     });
     els.saveHostNoteBtn.addEventListener('click', async () => {

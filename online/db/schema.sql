@@ -253,3 +253,39 @@ create table if not exists player_achievements (
   unlocked_at timestamptz not null default now(),
   primary key (user_id, achievement_id)
 );
+
+create table if not exists show_recaps (
+  id bigserial primary key,
+  event_code text not null,
+  session_id text not null,
+  started_at timestamptz not null default now(),
+  ended_at timestamptz,
+  bingo_winner text not null default '',
+  updated_at timestamptz not null default now()
+);
+
+create unique index if not exists idx_show_recaps_open_session
+  on show_recaps (session_id)
+  where ended_at is null;
+
+create index if not exists idx_show_recaps_started
+  on show_recaps (started_at desc);
+
+create table if not exists show_recap_players (
+  show_id bigint not null references show_recaps(id) on delete cascade,
+  player_id bigint not null,
+  display_name text not null,
+  balls integer not null default 0,
+  solves integer not null default 0,
+  guesses integer not null default 0,
+  signed_in boolean not null default false,
+  primary key (show_id, player_id)
+);
+
+create table if not exists show_recap_rounds (
+  show_id bigint not null references show_recaps(id) on delete cascade,
+  round_number integer not null,
+  word text not null default '',
+  solvers jsonb not null default '[]'::jsonb,
+  primary key (show_id, round_number)
+);

@@ -1,6 +1,7 @@
 /**
  * Durable player accounts: lifetime stats and round history.
  * The night's seat stays on `players`. Guests have no rows here.
+ * Lifetime balls include solves, host edits, and Communism.
  */
 
 const ACHIEVEMENTS = [
@@ -27,6 +28,12 @@ function normalizeClientId(raw) {
   if (!value || value.length > 80) return null;
   if (!/^[A-Za-z0-9_-]+$/.test(value)) return null;
   return value;
+}
+
+function ballDelta(previous, next) {
+  const from = Math.max(0, Math.trunc(Number(previous) || 0));
+  const to = Math.max(0, Math.trunc(Number(next) || 0));
+  return to - from;
 }
 
 function emptyStats() {
@@ -98,6 +105,21 @@ async function recordShowJoin(client, userId, sessionId) {
          updated_at = now()
      where user_id = $1`,
     [id],
+  );
+  await syncAchievements(client, id);
+}
+
+async function adjustBallsEarned(client, userId, delta) {
+  const id = Number(userId);
+  const amount = Math.trunc(Number(delta) || 0);
+  if (!id || !amount) return;
+  await ensureStatsRow(client, id);
+  await client.query(
+    `update player_stats
+     set balls_earned = greatest(0, balls_earned + $2),
+         updated_at = now()
+     where user_id = $1`,
+    [id, amount],
   );
   await syncAchievements(client, id);
 }
@@ -239,9 +261,11 @@ module.exports = {
   normalizeEmail,
   isValidEmail,
   normalizeClientId,
+  ballDelta,
   recordShowJoin,
   recordGuess,
   recordSolve,
   recordBingoWin,
+  adjustBallsEarned,
   loadCareer,
 };

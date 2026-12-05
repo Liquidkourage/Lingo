@@ -33,6 +33,7 @@ const {
   bingoAchievedWithinBudget,
 } = require("./bingo-logic");
 const playerAccounts = require("./player-accounts");
+const showRecap = require("./show-recap");
 const lkAccounts = require("./lkAccounts");
 require("dotenv").config();
 
@@ -2946,6 +2947,7 @@ async function applyRevealResultsScoring(state, client) {
 
   let someoneNewlySolved = false;
   let firstSolverId = null;
+  const solverNames = [];
 
   for (const player of submittedPlayers) {
     const guess = normalizeWordInput(player.currentGuess);
@@ -2978,11 +2980,28 @@ async function applyRevealResultsScoring(state, client) {
       word: state.current_word,
       balls: stakeAtReveal,
     });
+    await showRecap.noteSolve(client, {
+      eventCode: currentEventCode(),
+      sessionId: state.session_id,
+      id: player.id,
+      displayName: player.displayName,
+      balls: Number(player.balls || 0) + stakeAtReveal,
+      signedIn: Boolean(player.userId),
+    });
+    solverNames.push(player.displayName);
 
     if (!firstSolverId) {
       firstSolverId = player.id;
     }
   }
+
+  await showRecap.noteRound(client, {
+    eventCode: currentEventCode(),
+    sessionId: state.session_id,
+    roundNumber: state.round_number,
+    word: state.current_word,
+    solvers: solverNames,
+  });
 
   // Opening window is 5 + 1 bonus (6). Strip the bonus after the first reveal;
   // stay at 5 until someone solves, then drop by 1 per solve down to 2.
@@ -4040,6 +4059,14 @@ app.post("/api/public/submit-guess", async (req, res) => {
           roundNumber: state.round_number,
           displayName: player.display_name,
         });
+        await showRecap.noteGuess(client, {
+          eventCode: currentEventCode(),
+          sessionId: state.session_id,
+          id: player.id,
+          displayName: player.display_name,
+          balls: player.balls,
+          signedIn: Boolean(player.user_id),
+        });
       }
     }
 
@@ -4143,6 +4170,25 @@ app.get("/api/admin/players", requireAdmin, async (_req, res) => {
   }
 });
 
+async function buildLiveShowSnapshot(state, client = pool) {
+  const players = await listPlayers(state.session_id, client);
+  const bingo = await getLatestBingoGameForSession(state.session_id, client);
+  return {
+    eventCode: currentEventCode(),
+    sessionId: state.session_id,
+    roundNumber: state.round_number,
+    currentWord: state.current_word,
+    wordHistory: parseWordHistoryFromState(state.host_word_history),
+    bingoWinner: bingo?.winner_display_name || "",
+    players: players.map((player) => ({
+      id: player.id,
+      displayName: player.displayName,
+      balls: player.balls,
+      signedIn: Boolean(player.userId),
+    })),
+  };
+}
+
 async function handleAdminAction(action, body) {
   if (action === "create-event") {
     let code = "";
@@ -4161,34 +4207,46 @@ async function handleAdminAction(action, body) {
     case "state":
       return serializeState(state);
     case "create-session": {
-      const wordPool = await resetHostWordPool(state);
-      return serializeState(await updateState({
-        version: 1,
-        mode: "lingo",
-        phase: "idle",
-        session_id: `session_${Date.now()}`,
-        round_number: 0,
-        current_word: "",
-        answer_revealed: false,
-        ball_multiplier: 1,
-        balls_remaining: 0,
-        guess_window_seconds: DEFAULT_GUESS_WINDOW_SECONDS,
-        results_window_seconds: DEFAULT_RESULTS_WINDOW_SECONDS,
-        host_note: "",
-        guess_window_opened_at: null,
-        results_window_opened_at: null,
-        first_solver_player_id: null,
-        timer_paused: false,
-        timer_paused_remaining_seconds: null,
-        round_ball_stakes: [],
-        guess_window_seq: 0,
-        all_players_submitted_at: null,
-        host_broadcast: "",
-        leaderboard_visible: false,
-        award_all_balls_seq: 0,
-        scramble_word: pickScrambleWord(),
-        ...wordPool,
-      }));
+      const client = await pool.connect();
+      try {
+        await client.query("begin");
+        await showRecap.closeOpenShow(client, await buildLiveShowSnapshot(state, client));
+        const wordPool = await resetHostWordPool(state, client);
+        const nextState = await updateState({
+          version: 1,
+          mode: "lingo",
+          phase: "idle",
+          session_id: `session_${Date.now()}`,
+          round_number: 0,
+          current_word: "",
+          answer_revealed: false,
+          ball_multiplier: 1,
+          balls_remaining: 0,
+          guess_window_seconds: DEFAULT_GUESS_WINDOW_SECONDS,
+          results_window_seconds: DEFAULT_RESULTS_WINDOW_SECONDS,
+          host_note: "",
+          guess_window_opened_at: null,
+          results_window_opened_at: null,
+          first_solver_player_id: null,
+          timer_paused: false,
+          timer_paused_remaining_seconds: null,
+          round_ball_stakes: [],
+          guess_window_seq: 0,
+          all_players_submitted_at: null,
+          host_broadcast: "",
+          leaderboard_visible: false,
+          award_all_balls_seq: 0,
+          scramble_word: pickScrambleWord(),
+          ...wordPool,
+        }, client);
+        await client.query("commit");
+        return serializeState(nextState);
+      } catch (error) {
+        await client.query("rollback");
+        throw error;
+      } finally {
+        client.release();
+      }
     }
     case "set-word": {
       if (word && !isFiveLetterWord(word)) {
@@ -4573,27 +4631,92 @@ async function handleAdminAction(action, body) {
       if (!Number.isFinite(balls) || balls < 0) {
         throw new Error("balls must be a non-negative number.");
       }
-      await pool.query(
-        `update players
-         set balls = $1,
-             updated_at = now()
-         where id = $2
-           and session_id = $3`,
-        [balls, playerId, state.session_id]
-      );
-      return serializeState(await getState());
+      const nextBalls = Math.max(0, Math.round(balls));
+      const client = await pool.connect();
+      try {
+        await client.query("begin");
+        const existing = await client.query(
+          `select id, balls, user_id, display_name
+           from players
+           where id = $1
+             and session_id = $2
+           for update`,
+          [playerId, state.session_id],
+        );
+        const seat = existing.rows[0];
+        if (!seat) {
+          throw new Error("Player not found.");
+        }
+        const delta = playerAccounts.ballDelta(seat.balls, nextBalls);
+        await client.query(
+          `update players
+           set balls = $1,
+               updated_at = now()
+           where id = $2
+             and session_id = $3`,
+          [nextBalls, playerId, state.session_id],
+        );
+        if (seat.user_id && delta) {
+          await playerAccounts.adjustBallsEarned(client, seat.user_id, delta);
+        }
+        await showRecap.syncPlayers(client, {
+          eventCode: currentEventCode(),
+          sessionId: state.session_id,
+          players: [{
+            id: seat.id,
+            displayName: seat.display_name,
+            balls: nextBalls,
+            signedIn: Boolean(seat.user_id),
+          }],
+        });
+        await client.query("commit");
+        notifyLive();
+        return serializeState(await getState());
+      } catch (error) {
+        await client.query("rollback");
+        throw error;
+      } finally {
+        client.release();
+      }
     }
     case "award-all-balls": {
-      await pool.query(
-        `update players
-         set balls = balls + 1,
-             updated_at = now()
-         where session_id = $1`,
-        [state.session_id],
-      );
-      return serializeState(await updateState({
-        award_all_balls_seq: Number(state.award_all_balls_seq || 0) + 1,
-      }));
+      const client = await pool.connect();
+      try {
+        await client.query("begin");
+        const updated = await client.query(
+          `update players
+           set balls = balls + 1,
+               updated_at = now()
+           where session_id = $1
+           returning id, user_id, display_name, balls`,
+          [state.session_id],
+        );
+        for (const seat of updated.rows) {
+          if (!seat.user_id) continue;
+          await playerAccounts.adjustBallsEarned(client, seat.user_id, 1);
+        }
+        await showRecap.syncPlayers(client, {
+          eventCode: currentEventCode(),
+          sessionId: state.session_id,
+          players: updated.rows.map((seat) => ({
+            id: seat.id,
+            displayName: seat.display_name,
+            balls: seat.balls,
+            signedIn: Boolean(seat.user_id),
+          })),
+        });
+        const nextState = await updateState({
+          award_all_balls_seq: Number(state.award_all_balls_seq || 0) + 1,
+        }, client);
+        await client.query("commit");
+        notifyLive();
+        return serializeState(nextState);
+      } catch (error) {
+        await client.query("rollback");
+        throw error;
+      } finally {
+        client.release();
+      }
     }
     case "toggle-timer-pause": {
       if (state.phase !== "guessing" && state.phase !== "results") {
@@ -4696,34 +4819,47 @@ async function handleAdminAction(action, body) {
       }
     }
     case "reset-session": {
-      const wordPool = await resetHostWordPool(state);
-      await clearSessionPlayers(state.session_id);
-      await pool.query(`delete from host_messages where session_id = $1`, [state.session_id]);
-      return serializeState(await updateState({
-        mode: "lingo",
-        phase: "idle",
-        round_number: 0,
-        current_word: "",
-        answer_revealed: false,
-        ball_multiplier: 1,
-        balls_remaining: 0,
-        guess_window_seconds: DEFAULT_GUESS_WINDOW_SECONDS,
-        results_window_seconds: DEFAULT_RESULTS_WINDOW_SECONDS,
-        host_note: "",
-        guess_window_opened_at: null,
-        results_window_opened_at: null,
-        first_solver_player_id: null,
-        timer_paused: false,
-        timer_paused_remaining_seconds: null,
-        round_ball_stakes: [],
-        guess_window_seq: 0,
-        all_players_submitted_at: null,
-        host_broadcast: "",
-        leaderboard_visible: false,
-        award_all_balls_seq: 0,
-        scramble_word: pickScrambleWord(),
-        ...wordPool,
-      }));
+      const client = await pool.connect();
+      try {
+        await client.query("begin");
+        await showRecap.closeOpenShow(client, await buildLiveShowSnapshot(state, client));
+        const wordPool = await resetHostWordPool(state, client);
+        await clearSessionPlayers(state.session_id, client);
+        await client.query(`delete from host_messages where session_id = $1`, [state.session_id]);
+        const nextState = await updateState({
+          mode: "lingo",
+          phase: "idle",
+          session_id: `session_${Date.now()}`,
+          round_number: 0,
+          current_word: "",
+          answer_revealed: false,
+          ball_multiplier: 1,
+          balls_remaining: 0,
+          guess_window_seconds: DEFAULT_GUESS_WINDOW_SECONDS,
+          results_window_seconds: DEFAULT_RESULTS_WINDOW_SECONDS,
+          host_note: "",
+          guess_window_opened_at: null,
+          results_window_opened_at: null,
+          first_solver_player_id: null,
+          timer_paused: false,
+          timer_paused_remaining_seconds: null,
+          round_ball_stakes: [],
+          guess_window_seq: 0,
+          all_players_submitted_at: null,
+          host_broadcast: "",
+          leaderboard_visible: false,
+          award_all_balls_seq: 0,
+          scramble_word: pickScrambleWord(),
+          ...wordPool,
+        }, client);
+        await client.query("commit");
+        return serializeState(nextState);
+      } catch (error) {
+        await client.query("rollback");
+        throw error;
+      } finally {
+        client.release();
+      }
     }
     default:
       throw new Error(`Unknown admin action: ${action}`);
@@ -4758,6 +4894,13 @@ app.post("/api/admin/rehearsal/:command", requireAdmin, async (req, res) => {
               throw new Error("Session must be idle. Use force reset on setup or hard reset first.");
             }
             await clearRehearsalBots(state.session_id, client);
+            const seated = await client.query(
+              `select id, user_id, balls, display_name
+               from players
+               where session_id = $1
+               for update`,
+              [state.session_id],
+            );
             await client.query(
               `update players
                set balls = 0,
@@ -4768,6 +4911,22 @@ app.post("/api/admin/rehearsal/:command", requireAdmin, async (req, res) => {
                where session_id = $1`,
               [state.session_id],
             );
+            for (const seat of seated.rows) {
+              const delta = playerAccounts.ballDelta(seat.balls, 0);
+              if (seat.user_id && delta) {
+                await playerAccounts.adjustBallsEarned(client, seat.user_id, delta);
+              }
+            }
+            await showRecap.syncPlayers(client, {
+              eventCode: currentEventCode(),
+              sessionId: state.session_id,
+              players: seated.rows.map((seat) => ({
+                id: seat.id,
+                displayName: seat.display_name,
+                balls: 0,
+                signedIn: Boolean(seat.user_id),
+              })),
+            });
             state = await updateState({
               phase: "idle",
               round_number: 0,
@@ -4919,6 +5078,17 @@ app.post("/api/admin/pair-display", requireAdmin, async (req, res) => {
       eventCode,
       joinCode: displayJoinCode(eventCode),
     });
+  } catch (error) {
+    res.status(400).json({ ok: false, error: error.message });
+  }
+});
+
+app.get("/api/admin/shows", requireAdmin, async (_req, res) => {
+  try {
+    const state = await getState();
+    await showRecap.captureLiveShow(pool, await buildLiveShowSnapshot(state, pool));
+    const shows = await showRecap.listShows(pool);
+    res.json({ ok: true, shows });
   } catch (error) {
     res.status(400).json({ ok: false, error: error.message });
   }
@@ -5262,6 +5432,11 @@ app.post("/api/bingo/claim", async (req, res) => {
       userId: playerRow.user_id,
       sessionId: row.session_id,
       roundNumber: roundRow.rows[0]?.round_number,
+      displayName: playerRow.display_name,
+    });
+    await showRecap.noteBingoWinner(client, {
+      eventCode: currentEventCode(),
+      sessionId: row.session_id,
       displayName: playerRow.display_name,
     });
 
