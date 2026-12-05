@@ -195,7 +195,7 @@
 
     const topLine = document.createElement("p");
     topLine.className = "willo-banner willo-banner-top";
-    topLine.textContent = "WILLO decrees communism";
+    topLine.textContent = "Doggo decrees communism";
     const bottomLine = document.createElement("p");
     bottomLine.className = "willo-banner willo-banner-line";
     bottomLine.textContent = "Enjoy, Ballsheviks!";
@@ -208,7 +208,7 @@
     const sprite = document.createElement("div");
     sprite.className = "willo-sprite";
     sprite.setAttribute("role", "img");
-    sprite.setAttribute("aria-label", "WILLO");
+    sprite.setAttribute("aria-label", "Doggo");
     walk.appendChild(sprite);
     container.appendChild(walk);
 
