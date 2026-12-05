@@ -2265,6 +2265,7 @@ async function buildViewerContext(displayName, playerToken, state, client = pool
       roundNumber: row.round_number,
       balls: Number(row.balls || 0),
       solvedCurrentWord: Boolean(row.solved_current_word),
+      lobbyCipher: sanitizeLobbyCipher(row.lobby_cipher),
     };
     sessionValid = true;
   };
@@ -2359,6 +2360,7 @@ async function buildViewerContext(displayName, playerToken, state, client = pool
     guessHistory,
     isSolved: Boolean(player.solvedCurrentWord),
     isChampion: isChampionPlayer(player.displayName, state),
+    lobbyCipher: sanitizeLobbyCipher(player.lobbyCipher),
   };
 }
 
@@ -2891,6 +2893,7 @@ async function listPlayers(sessionId, client = pool) {
     submissionCount: Number(row.submission_count || 0),
     balls: Number(row.balls || 0),
     solvedCurrentWord: Boolean(row.solved_current_word),
+    lobbyCipher: sanitizeLobbyCipher(row.lobby_cipher),
     away: Boolean(row.away_at),
     userId: row.user_id ? Number(row.user_id) : null,
   }));
@@ -3098,6 +3101,7 @@ async function serializePublicDisplayPlayer(player, state, client = pool, contex
     submissionCount: Number(player.submissionCount || 0),
     submittedAtIso: player.submittedAtIso,
     joinedAtIso: player.createdAtIso || player.updatedAtIso || null,
+    lobbyCipher: sanitizeLobbyCipher(player.lobbyCipher),
   };
 }
 
@@ -3134,12 +3138,23 @@ async function getPublicDisplayPlayers(state, client = pool) {
   })));
 }
 
+const LOBBY_CIPHER_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+function sanitizeLobbyCipher(value) {
+  return String(value || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 5);
+}
+
+function randomLobbyCipherLetter() {
+  return LOBBY_CIPHER_LETTERS[Math.floor(Math.random() * LOBBY_CIPHER_LETTERS.length)];
+}
+
 async function clearSessionGuesses(sessionId, client = pool) {
   await client.query(
     `update players
      set current_guess = '',
          round_number = 0,
          submitted_at = null,
+         lobby_cipher = '',
          updated_at = now()
      where session_id = $1`,
     [sessionId]
@@ -3751,6 +3766,71 @@ app.post("/api/public/host-message", async (req, res) => {
     await client.query("commit");
     flushLiveNotify(client);
     res.json({ ok: true });
+  } catch (error) {
+    await client.query("rollback");
+    res.status(400).json({ ok: false, error: error.message });
+  } finally {
+    client.release();
+  }
+});
+
+app.post("/api/public/lobby-cipher", async (req, res) => {
+  const playerToken = normalizePlayerToken(req.body.playerToken);
+  const authToken = normalizePlayerToken(req.body.authToken);
+  const action = String(req.body.action || "").trim();
+  if (!playerToken && !authToken) {
+    res.status(400).json({ ok: false, error: "Join the game first." });
+    return;
+  }
+  if (action !== "lock" && action !== "reset") {
+    res.status(400).json({ ok: false, error: "Choose freeze or reset." });
+    return;
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const state = await getState(client);
+    if (String(state.phase || "idle") !== "idle") {
+      throw new Error("The game has already started.");
+    }
+    let player;
+    if (authToken) {
+      ({ row: player } = await resolvePlayerForAuth(state.session_id, authToken, client));
+    } else {
+      player = await getPlayerByToken(state.session_id, playerToken, client);
+      if (!player) {
+        throw new Error("Join the game on this device first.");
+      }
+    }
+    if (player.away_at) {
+      throw new Error("Join the game first.");
+    }
+    let locked = sanitizeLobbyCipher(player.lobby_cipher);
+    if (action === "reset") {
+      locked = "";
+    } else if (locked.length < 5) {
+      const requested = sanitizeLobbyCipher(req.body.letter).slice(0, 1);
+      locked += requested || randomLobbyCipherLetter();
+    }
+    await client.query(
+      `update players
+       set lobby_cipher = $1,
+           updated_at = now()
+       where id = $2
+         and session_id = $3`,
+      [locked, player.id, state.session_id],
+    );
+    await client.query("commit");
+    flushLiveNotify(client);
+    const publicState = await buildPublicStatePayload(
+      state,
+      player.display_name,
+      player.player_token,
+      pool,
+      { authToken },
+    );
+    res.json({ ok: true, lobbyCipher: locked, publicState });
   } catch (error) {
     await client.query("rollback");
     res.status(400).json({ ok: false, error: error.message });

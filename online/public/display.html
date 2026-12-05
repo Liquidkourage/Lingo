@@ -5593,6 +5593,13 @@
       box-shadow: inset 0 0 6px rgba(40, 255, 140, 0.28);
     }
 
+    .stage[data-phase="idle"] .phone-cipher-cell.is-frozen {
+      color: #f4fff8;
+      border-color: #d8ffe8;
+      background: rgba(18, 92, 48, 0.92);
+      box-shadow: inset 0 0 8px rgba(180, 255, 210, 0.45), 0 0 8px rgba(80, 255, 160, 0.35);
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .stage[data-phase="idle"] .phone-cipher {
         text-shadow: none;
@@ -6524,6 +6531,7 @@
           cardTone: "default",
           solvedCurrentWord: false,
           isFirstSolver: false,
+          lobbyCipher: demoLobbyCipher(index),
         };
       });
     }
@@ -8884,14 +8892,15 @@
       }
 
       if (card.dataset.phone === "true" && phase === "idle") {
-        ensurePhoneCipher(body);
+        const row = ensurePhoneCipher(body);
+        syncPhoneCipherLocks(row, player.lobbyCipher);
         startPhoneCipherCycle();
       } else {
         body.querySelector(".phone-cipher")?.remove();
       }
     }
 
-    const PHONE_CIPHER_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&*";
+    const PHONE_CIPHER_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     let phoneCipherTimer = null;
 
     function cipherGlyph() {
@@ -8915,6 +8924,24 @@
       return row;
     }
 
+    function demoLobbyCipher(index) {
+      if (index !== 0) return "";
+      const raw = String(new URLSearchParams(window.location.search).get("locks") || "");
+      return raw.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 5);
+    }
+
+    function syncPhoneCipherLocks(row, locked) {
+      const letters = String(locked || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 5);
+      [...row.children].forEach((cell, index) => {
+        if (index < letters.length) {
+          cell.textContent = letters[index];
+          cell.classList.add("is-frozen");
+        } else {
+          cell.classList.remove("is-frozen");
+        }
+      });
+    }
+
     function tickPhoneCiphers() {
       const cells = document.querySelectorAll('.stage[data-phase="idle"] .phone-cipher-cell');
       if (!cells.length) {
@@ -8922,6 +8949,7 @@
         return;
       }
       cells.forEach((cell) => {
+        if (cell.classList.contains("is-frozen")) return;
         if (Math.random() < 0.62) {
           cell.textContent = cipherGlyph();
         }

@@ -1059,6 +1059,73 @@
       letter-spacing: 0.08em;
     }
 
+    .lobby-toy {
+      display: none;
+      gap: 0.7rem;
+      margin: 0 0 0.9rem;
+    }
+
+    .play-stage[data-phase="idle"][data-viewer-joined="true"] .lobby-toy {
+      display: grid;
+    }
+
+    .lobby-toy-label {
+      margin: 0;
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(140, 255, 180, 0.86);
+    }
+
+    .lobby-toy-cells {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 0.35rem;
+      width: 100%;
+      max-width: 18rem;
+      margin: 0 auto;
+    }
+
+    .lobby-toy-cells span {
+      display: grid;
+      place-items: center;
+      min-height: 44px;
+      aspect-ratio: 1;
+      font-family: "Courier New", ui-monospace, monospace;
+      font-size: clamp(1rem, 6vw, 1.45rem);
+      font-weight: 700;
+      line-height: 1;
+      color: #6dff9a;
+      background: #04140c;
+      border: 1px solid rgba(90, 255, 160, 0.45);
+      text-shadow: 0 0 8px rgba(40, 255, 150, 0.8);
+    }
+
+    .lobby-toy-cells span.is-frozen {
+      color: #f4fff8;
+      background: #0c3d22;
+      border-color: #d8ffe8;
+      box-shadow: inset 0 0 8px rgba(180, 255, 210, 0.4), 0 0 8px rgba(80, 255, 160, 0.35);
+    }
+
+    .lobby-toy-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+    }
+
+    .lobby-toy-actions button {
+      min-height: 44px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .lobby-toy-cells span {
+        text-shadow: none;
+      }
+    }
+
     button.good {
       color: var(--show-black);
       background: linear-gradient(180deg, #ffe566 0%, #ffc800 48%, #e8a800 100%);
@@ -1989,6 +2056,17 @@
         <button id="leaveGameBtn" class="secondary play-leave-btn" type="button">Leave game</button>
       </section>
 
+      <section class="lobby-toy" id="lobbyToy" aria-label="Waiting room letters">
+        <p class="lobby-toy-label">Tap Freeze to catch the next letter</p>
+        <div class="lobby-toy-cells" id="lobbyToyCells" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div class="lobby-toy-actions">
+          <button id="lobbyToyLock" class="good" type="button">Freeze</button>
+          <button id="lobbyToyReset" class="secondary" type="button">Reset</button>
+        </div>
+      </section>
+
       <div class="host-message-compose" id="hostMessageCompose" hidden>
         <label class="field-label" for="hostMessageInput">Message host</label>
         <div class="host-message-row">
@@ -2341,6 +2419,10 @@
       playSessionBar: document.getElementById('playSessionBar'),
       sessionDisplayName: document.getElementById('sessionDisplayName'),
       leaveGameBtn: document.getElementById('leaveGameBtn'),
+      lobbyToy: document.getElementById('lobbyToy'),
+      lobbyToyCells: document.getElementById('lobbyToyCells'),
+      lobbyToyLock: document.getElementById('lobbyToyLock'),
+      lobbyToyReset: document.getElementById('lobbyToyReset'),
       message: document.getElementById('message'),
       illegalGuessNote: document.getElementById('illegalGuessNote'),
       hostMessageCompose: document.getElementById('hostMessageCompose'),
@@ -2553,6 +2635,10 @@
     const urlParams = new URLSearchParams(window.location.search);
     const DEMO_PHASE = (urlParams.get('phase') || '').toLowerCase();
     const IS_DEMO = ['guessing', 'results', 'ended'].includes(DEMO_PHASE);
+    const LOBBY_TOY_PREVIEW = urlParams.get('toy') === '1';
+    const LOBBY_TOY_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    let lobbyToyTimer = null;
+    let lobbyToyBusy = false;
     const PREFERS_ON_SCREEN_KEYBOARD = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
 
     function buildDemoState() {
@@ -4310,6 +4396,113 @@
       els.resultFeedbackValue.classList.add('is-visible');
     }
 
+    function lobbyToyLetter() {
+      return LOBBY_TOY_LETTERS[Math.floor(Math.random() * LOBBY_TOY_LETTERS.length)];
+    }
+
+    function lobbyToyLocked(state = currentState) {
+      return String(state?.viewer?.lobbyCipher || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
+    }
+
+    function stopLobbyToy() {
+      if (!lobbyToyTimer) return;
+      window.clearInterval(lobbyToyTimer);
+      lobbyToyTimer = null;
+    }
+
+    function tickLobbyToy() {
+      const cells = [...els.lobbyToyCells.children].filter((cell) => !cell.classList.contains('is-frozen'));
+      if (!cells.length) {
+        stopLobbyToy();
+        return;
+      }
+      cells.forEach((cell) => {
+        if (Math.random() < 0.62) cell.textContent = lobbyToyLetter();
+      });
+    }
+
+    function startLobbyToy() {
+      if (lobbyToyTimer) return;
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduced) return;
+      lobbyToyTimer = window.setInterval(tickLobbyToy, 90);
+    }
+
+    function renderLobbyToy(state) {
+      const show = (state?.phase || 'idle') === 'idle' && isViewerJoined(state);
+      if (!show) {
+        stopLobbyToy();
+        return;
+      }
+      const locked = lobbyToyLocked(state);
+      [...els.lobbyToyCells.children].forEach((cell, index) => {
+        if (index < locked.length) {
+          cell.textContent = locked[index];
+          cell.classList.add('is-frozen');
+        } else if (!cell.textContent || cell.classList.contains('is-frozen')) {
+          cell.textContent = lobbyToyLetter();
+          cell.classList.remove('is-frozen');
+        } else {
+          cell.classList.remove('is-frozen');
+        }
+      });
+      const full = locked.length >= 5;
+      els.lobbyToyLock.disabled = lobbyToyBusy || full;
+      els.lobbyToyLock.textContent = full ? 'All caught' : 'Freeze';
+      els.lobbyToyReset.disabled = lobbyToyBusy || locked.length === 0;
+      startLobbyToy();
+    }
+
+    async function postLobbyToy(action) {
+      const cells = [...els.lobbyToyCells.children];
+      const lockedNow = lobbyToyLocked(currentState);
+      const showing = cells[lockedNow.length]?.textContent || lobbyToyLetter();
+      if (LOBBY_TOY_PREVIEW) {
+        if (action === 'reset') currentState.viewer.lobbyCipher = '';
+        else if (lockedNow.length < 5) currentState.viewer.lobbyCipher = lockedNow + showing;
+        renderLobbyToy(currentState);
+        return;
+      }
+      const authToken = getAuthToken();
+      const playerToken = getPlayerToken();
+      if (!playerToken && !authToken) {
+        setMessage('Join the game first.', 'error');
+        return;
+      }
+      lobbyToyBusy = true;
+      renderLobbyToy(currentState);
+      try {
+        const response = await fetch('/api/public/lobby-cipher', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(TypeoEvent.eventJson({
+            authToken,
+            playerToken,
+            action,
+            letter: action === 'lock' ? showing : '',
+          })),
+        });
+        const payload = await response.json();
+        if (!response.ok || !payload.ok) {
+          throw new Error(payload.error || 'Could not update the letters.');
+        }
+        if (payload.publicState) renderPublicState(payload.publicState);
+      } catch (error) {
+        setMessage(error.message || 'Could not update the letters.', 'error');
+      } finally {
+        lobbyToyBusy = false;
+        renderLobbyToy(currentState);
+      }
+    }
+
+    function catchLobbyLetter() {
+      return postLobbyToy('lock');
+    }
+
+    function resetLobbyLetters() {
+      return postLobbyToy('reset');
+    }
+
     function updateLobbyButtons() {
       const joined = isViewerJoined();
       const signedInPanel = els.playIdentity.getAttribute('data-auth-mode') === 'signed-in';
@@ -4389,7 +4582,7 @@
 
     function schedulePolling() {
       if (pollTimer) window.clearInterval(pollTimer);
-      if (IS_DEMO) return;
+      if (IS_DEMO || LOBBY_TOY_PREVIEW) return;
       if (playerLiveStop) return;
       playerLiveStop = TypeoShow.startLiveSync({
         fallbackMs: 4000,
@@ -4692,6 +4885,7 @@
       clearLockedFirstTile();
       syncKeyboardFromState(state);
       updateLobbyButtons();
+      renderLobbyToy(state);
       updateSubmitEnabled();
       updateAuthFieldsForPlayState(state);
       syncGuessDraftFromState(state);
@@ -5090,6 +5284,12 @@
     els.hostMessageSend.addEventListener('click', () => {
       sendHostMessage().catch(() => {});
     });
+    els.lobbyToyLock.addEventListener('click', () => {
+      catchLobbyLetter().catch(() => {});
+    });
+    els.lobbyToyReset.addEventListener('click', () => {
+      resetLobbyLetters().catch(() => {});
+    });
     els.hostMessageInput.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') {
         event.preventDefault();
@@ -5169,6 +5369,23 @@
     });
 
     async function bootPlayerPage() {
+      if (LOBBY_TOY_PREVIEW) {
+        accountUsername = 'NightOwl';
+        renderPublicState({
+          phase: 'idle',
+          roundNumber: 0,
+          ballsRemaining: 0,
+          ballMultiplier: 1,
+          viewer: {
+            found: true,
+            sessionValid: true,
+            displayName: 'NightOwl',
+            balls: 12,
+            lobbyCipher: '',
+          },
+        });
+        return;
+      }
       if (IS_DEMO) {
         accountUsername = 'NightOwl';
         renderPublicState(buildDemoState());
