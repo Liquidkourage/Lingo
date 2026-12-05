@@ -996,6 +996,61 @@
       margin-top: 0;
     }
 
+    #callShotButton {
+      grid-column: 1 / -1;
+      min-height: 44px;
+    }
+
+    .shot-call-alert {
+      margin: 0 0 0.55rem;
+      padding: 0.35rem 0.55rem;
+      border: 1px solid rgba(62, 200, 232, 0.45);
+      border-radius: 0.25rem;
+      background: rgba(62, 200, 232, 0.08);
+    }
+
+    .shot-call-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      min-height: 44px;
+    }
+
+    .shot-call-row span {
+      min-width: 0;
+      font-size: 0.82rem;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .shot-call-row button,
+    .shot-call-hide {
+      min-height: 44px;
+      flex: 0 0 auto;
+    }
+
+    .shot-call-hide {
+      border: 0;
+      background: transparent;
+      color: rgba(232, 238, 248, 0.72);
+      font: inherit;
+      font-size: 0.75rem;
+      padding: 0;
+    }
+
+    .shot-call-mine,
+    .shot-call-note {
+      margin: 0.35rem 0 0;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #9eecff;
+    }
+
+    .shot-call-off {
+      margin: 0 0 0.4rem;
+    }
+
     .button-row--guess .btn-primary {
       grid-column: auto;
     }
@@ -2012,13 +2067,21 @@
         <p class="career-strip" id="careerStrip" hidden></p>
         <div class="career-badges" id="careerBadges" hidden></div>
         <p class="player-broadcast-banner" id="playerBroadcast" hidden></p>
+        <div class="shot-call-alert" id="shotCallAlert" hidden>
+          <p class="shot-call-note" id="shotCallNote" hidden></p>
+          <div id="shotCallList"></div>
+          <button id="shotCallHide" class="shot-call-hide" type="button">Hide shot calls</button>
+        </div>
+        <p class="shot-call-off" id="shotCallOff" hidden>
+          <button id="shotCallOn" class="shot-call-hide" type="button">Shot calls are off</button>
+        </p>
       </header>
 
       <details class="play-instructions">
         <summary>How to play</summary>
         Join with a name, then wait for the host to start. Type a five-letter guess each round.
         Colors and symbols show how close you are: ▪ correct spot, ○ right letter wrong spot, ✕ not in the word.
-        Earn balls for correct solves. During bingo, your card marks itself — tap BINGO! when you have a line.
+        Earn balls for correct solves. Call a shot if you already have the word. Anyone can doubt you for 1 ball. During bingo, your card marks itself — tap BINGO! when you have a line.
         <p class="rules-full-link"><a href="/rules">Read the full rules</a></p>
       </details>
 
@@ -2297,7 +2360,9 @@
           <div class="button-row button-row--guess">
             <button id="submitButton" class="btn-primary" type="button">Submit guess</button>
             <button id="clearButton" class="secondary" type="button">Clear</button>
+            <button id="callShotButton" class="secondary" type="button" hidden>Call shot</button>
           </div>
+          <p class="shot-call-mine" id="shotCallMine" hidden></p>
           <p id="illegalGuessNote" class="illegal-guess-note" hidden aria-live="assertive">Not a word. You can't submit that.</p>
         </div>
 
@@ -2538,6 +2603,96 @@
       delete els.stage.dataset.bingoMode;
       delete document.body.dataset.bingoMode;
       return false;
+    }
+
+    function shotCallsHidden() {
+      return localStorage.getItem('lingo_shot_calls') === 'off';
+    }
+
+    async function postShotCall(path, body) {
+      const authToken = getAuthToken();
+      const playerToken = getPlayerToken();
+      const response = await fetch(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(TypeoEvent.eventJson({ authToken, playerToken, ...body })),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.ok) {
+        throw new Error(payload.error || 'Shot call failed.');
+      }
+      if (payload.publicState) renderPublicState(payload.publicState);
+    }
+
+    function renderShotCalls(state) {
+      const alert = document.getElementById('shotCallAlert');
+      const list = document.getElementById('shotCallList');
+      const note = document.getElementById('shotCallNote');
+      const mine = document.getElementById('shotCallMine');
+      const callButton = document.getElementById('callShotButton');
+      const off = document.getElementById('shotCallOff');
+      if (!alert || !list || !callButton) return;
+      const phase = state?.phase || 'idle';
+      const viewer = state?.viewer || {};
+      const hidden = shotCallsHidden();
+      const calls = hidden ? [] : (Array.isArray(state?.shotCalls) ? state.shotCalls : []);
+      const noteText = String(viewer.shotCallNote || '').trim();
+      const myCall = viewer.shotCall;
+      list.replaceChildren();
+      calls.forEach((call) => {
+        const row = document.createElement('div');
+        row.className = 'shot-call-row';
+        const label = document.createElement('span');
+        const doubts = Number(call.doubts) || 0;
+        label.textContent = doubts
+          ? `${call.callerName} called a shot · ${doubts} doubt${doubts === 1 ? '' : 's'}`
+          : `${call.callerName} called a shot`;
+        row.appendChild(label);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'secondary';
+        button.textContent = call.doubted ? 'Doubted' : 'Doubt';
+        button.disabled = Boolean(call.doubted) || IS_DEMO;
+        button.addEventListener('click', () => {
+          postShotCall('/api/public/shot-call/doubt', { shotCallId: call.id }).catch((error) => {
+            setMessage(error.message || 'Could not doubt that shot.', 'error');
+          });
+        });
+        row.appendChild(button);
+        list.appendChild(row);
+      });
+      if (note) {
+        note.hidden = !noteText;
+        note.textContent = noteText;
+      }
+      alert.hidden = !noteText && calls.length === 0;
+      const hideShotCalls = document.getElementById('shotCallHide');
+      if (hideShotCalls) hideShotCalls.hidden = calls.length === 0;
+      if (mine) {
+        if (myCall) {
+          mine.hidden = false;
+          const doubts = Number(myCall.doubts) || 0;
+          mine.textContent = doubts
+            ? `Your shot is in · ${doubts} doubt${doubts === 1 ? '' : 's'}`
+            : 'Your shot is in. No doubts yet.';
+        } else {
+          mine.hidden = true;
+          mine.textContent = '';
+        }
+      }
+      const showCall = phase === 'guessing' && !hidden && !IS_DEMO && isViewerJoined(state);
+      if (myCall && !Number(myCall.doubts)) {
+        callButton.hidden = !showCall;
+        callButton.textContent = 'Pull shot';
+        callButton.disabled = false;
+      } else if (myCall) {
+        callButton.hidden = true;
+      } else {
+        callButton.hidden = !(showCall && viewer.canCallShot);
+        callButton.textContent = 'Call shot';
+        callButton.disabled = false;
+      }
+      if (off) off.hidden = !(hidden && phase === 'guessing' && isViewerJoined(state));
     }
 
     function renderPlayerBroadcast(state) {
@@ -4830,6 +4985,7 @@
       els.stage.dataset.solved = (phase === 'results' || phase === 'ended') && viewer?.isSolved ? 'true' : 'false';
       renderPhaseBadge(state);
       renderPlayerBroadcast(state);
+      renderShotCalls(state);
       if (phase === 'idle' && state.hostNote) {
         els.phaseLine.textContent = state.hostNote;
       } else if (phase === 'ended' && state.revealedWord) {
@@ -5297,6 +5453,33 @@
       }
     });
     els.submit.addEventListener('click', submitGuess);
+    document.getElementById('callShotButton')?.addEventListener('click', () => {
+      const button = document.getElementById('callShotButton');
+      if (!button || IS_DEMO) return;
+      const pulling = button.textContent === 'Pull shot';
+      const guess = currentGuess();
+      if (!pulling && guess.length !== 5) {
+        setMessage('Enter the five letters you are calling.', 'error');
+        return;
+      }
+      button.disabled = true;
+      const task = pulling
+        ? postShotCall('/api/public/shot-call/cancel', {})
+        : postShotCall('/api/public/shot-call', { word: guess });
+      task.catch((error) => {
+        setMessage(error.message || 'Could not call that shot.', 'error');
+      }).finally(() => {
+        button.disabled = false;
+      });
+    });
+    document.getElementById('shotCallHide')?.addEventListener('click', () => {
+      localStorage.setItem('lingo_shot_calls', 'off');
+      if (currentState) renderShotCalls(currentState);
+    });
+    document.getElementById('shotCallOn')?.addEventListener('click', () => {
+      localStorage.removeItem('lingo_shot_calls');
+      if (currentState) renderShotCalls(currentState);
+    });
     els.clear.addEventListener('click', () => {
       guessDraftDirty = true;
       clearInputs(true);

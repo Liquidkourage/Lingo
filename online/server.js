@@ -34,6 +34,7 @@ const {
 } = require("./bingo-logic");
 const playerAccounts = require("./player-accounts");
 const showRecap = require("./show-recap");
+const shotCall = require("./shot-calls");
 const lkAccounts = require("./lkAccounts");
 require("dotenv").config();
 
@@ -2352,6 +2353,7 @@ async function buildViewerContext(displayName, playerToken, state, client = pool
     seatHeld,
     accountSignedIn: Boolean(accountUser),
     accountUsername: accountUser ? userProfileDisplayName(accountUser) : "",
+    id: player.id,
     displayName: player.displayName,
     balls: Number(player.balls || 0),
     lockedIn: phase === "guessing" && submitted && !player.solvedCurrentWord,
@@ -2618,8 +2620,16 @@ async function buildPublicStatePayload(state, displayName, playerToken, client =
   const leaderboard = buildLeaderboardEntries(players);
   const unsubmittedPlayers = buildUnsubmittedPlayerNames(state, players);
   const publicState = serializePublicState(state);
+  const shots = await shotCall.present(client, state, viewer?.found ? viewer.id : null);
+  if (viewer) {
+    viewer.shotCall = shots.mine;
+    viewer.shotCallNote = shots.note;
+    viewer.canCallShot = Boolean(shots.canCall && viewer.sessionValid && !viewer.isSolved);
+  }
   return {
     ...publicState,
+    shotCallBanner: shots.banner,
+    shotCalls: shots.calls,
     publicLetterMask: publicLetterMask || publicState.publicFirstLetter || "",
     publicFirstLetter: publicLetterMask || publicState.publicFirstLetter || "",
     publicKnownLetters,
@@ -2948,6 +2958,7 @@ async function applyRevealResultsScoring(state, client) {
   let someoneNewlySolved = false;
   let firstSolverId = null;
   const solverNames = [];
+  await shotCall.settle(client, state);
 
   for (const player of submittedPlayers) {
     const guess = normalizeWordInput(player.currentGuess);
@@ -3929,6 +3940,99 @@ app.post("/api/public/check-guess", async (req, res) => {
   }
 });
 
+async function publicPlayerRow(state, body, client) {
+  const authToken = normalizePlayerToken(body.authToken);
+  const playerToken = normalizePlayerToken(body.playerToken);
+  if (!authToken && !playerToken) {
+    throw new Error("Sign in and join the game first.");
+  }
+  const playerRow = authToken
+    ? (await resolvePlayerForAuth(state.session_id, authToken, client)).row
+    : await getPlayerByToken(state.session_id, playerToken, client);
+  if (!playerRow) throw new Error("Player session not found. Re-join the game.");
+  if (playerRow.away_at) throw new Error("Join the game first.");
+  return { playerRow, authToken };
+}
+
+async function respondWithPublicState(res, client, playerRow, authToken) {
+  await client.query("commit");
+  flushLiveNotify(client);
+  const identity = serializePlayerIdentity(await ensurePlayerToken(playerRow, pool));
+  const live = await getState();
+  res.json({
+    ok: true,
+    publicState: await buildPublicStatePayload(
+      live,
+      identity.displayName,
+      identity.playerToken,
+      pool,
+      { authToken },
+    ),
+  });
+}
+
+app.post("/api/public/shot-call", async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const state = await getStateForUpdate(client);
+    const { playerRow, authToken } = await publicPlayerRow(state, req.body || {}, client);
+    await shotCall.place(client, state, playerRow, req.body?.word);
+    let nextState = await getState(client);
+    nextState = await maybeAutoRevealIfAllSubmitted(nextState, client);
+    await client.query("commit");
+    flushLiveNotify(client);
+    const identity = serializePlayerIdentity(await ensurePlayerToken(playerRow, pool));
+    res.json({
+      ok: true,
+      publicState: await buildPublicStatePayload(
+        nextState,
+        identity.displayName,
+        identity.playerToken,
+        pool,
+        { authToken },
+      ),
+    });
+  } catch (error) {
+    await client.query("rollback");
+    res.status(400).json({ ok: false, error: error.message });
+  } finally {
+    client.release();
+  }
+});
+
+app.post("/api/public/shot-call/doubt", async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const state = await getStateForUpdate(client);
+    const { playerRow, authToken } = await publicPlayerRow(state, req.body || {}, client);
+    await shotCall.doubt(client, state, playerRow, req.body?.shotCallId);
+    await respondWithPublicState(res, client, playerRow, authToken);
+  } catch (error) {
+    await client.query("rollback");
+    res.status(400).json({ ok: false, error: error.message });
+  } finally {
+    client.release();
+  }
+});
+
+app.post("/api/public/shot-call/cancel", async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const state = await getStateForUpdate(client);
+    const { playerRow, authToken } = await publicPlayerRow(state, req.body || {}, client);
+    await shotCall.cancel(client, state, playerRow);
+    await respondWithPublicState(res, client, playerRow, authToken);
+  } catch (error) {
+    await client.query("rollback");
+    res.status(400).json({ ok: false, error: error.message });
+  } finally {
+    client.release();
+  }
+});
+
 app.post("/api/public/submit-guess", async (req, res) => {
   const displayName = normalizeDisplayName(req.body.displayName);
   const playerToken = normalizePlayerToken(req.body.playerToken);
@@ -3965,6 +4069,10 @@ app.post("/api/public/submit-guess", async (req, res) => {
     }
     if (playerRow.away_at) {
       throw new Error("Join the game first.");
+    }
+    const lockedShot = await shotCall.lockedWord(client, state, playerRow.id);
+    if (lockedShot && lockedShot !== guess) {
+      throw new Error("Your shot call is locked.");
     }
     if (displayName
       && normalizePlayerKey(displayName) !== playerRow.normalized_display_name) {
@@ -4116,6 +4224,8 @@ app.get("/api/admin/state", requireAdmin, async (_req, res) => {
     state = await ensureHostWordPool(state);
     const players = await getPublicDisplayPlayers(state);
     const serialized = await enrichStateWithWordPool(serializeState(state));
+    const shots = await shotCall.present(pool, state, null);
+    serialized.shotCallBanner = shots.banner;
     const bingoRow = await getLatestBingoGameForSession(state.session_id);
     res.json({
       ok: true,
@@ -4760,11 +4870,26 @@ async function handleAdminAction(action, body) {
         timer_paused_remaining_seconds: remaining,
       }));
     }
-    case "reveal-answer":
-      return serializeState(await updateState({
-        ...endRoundPatch(state),
-        ...clearTimerPausePatch(),
-      }));
+    case "reveal-answer": {
+      const client = await pool.connect();
+      try {
+        await client.query("begin");
+        const locked = await getStateForUpdate(client);
+        await shotCall.settle(client, locked);
+        const nextState = await updateState({
+          ...endRoundPatch(locked),
+          ...clearTimerPausePatch(),
+        }, client);
+        await client.query("commit");
+        notifyLive();
+        return serializeState(nextState);
+      } catch (error) {
+        await client.query("rollback");
+        throw error;
+      } finally {
+        client.release();
+      }
+    }
     case "dismiss-host-message": {
       const messageId = Number(body.messageId);
       if (!Number.isFinite(messageId) || messageId <= 0) {
@@ -4794,6 +4919,7 @@ async function handleAdminAction(action, body) {
            where session_id = $1`,
           [state.session_id],
         );
+        await shotCall.clearSession(client, state.session_id);
         const nextState = await updateState({
           mode: "lingo",
           phase: "idle",
@@ -5097,7 +5223,11 @@ app.get("/api/admin/shows", requireAdmin, async (_req, res) => {
 app.post("/api/admin/:action", requireAdmin, async (req, res) => {
   try {
     const state = await handleAdminAction(req.params.action, req.body || {});
-    res.json({ ok: true, state: await enrichStateWithWordPool(state) });
+    const enriched = await enrichStateWithWordPool(state);
+    const live = await getState();
+    const shots = await shotCall.present(pool, live, null);
+    enriched.shotCallBanner = shots.banner;
+    res.json({ ok: true, state: enriched });
   } catch (error) {
     res.status(400).json({ ok: false, error: error.message });
   }

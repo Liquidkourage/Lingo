@@ -6094,7 +6094,10 @@
 
     .stage[data-phase="guessing"] .host-broadcast-banner,
     .stage[data-phase="results"] .host-broadcast-banner,
-    .stage[data-phase="ended"] .host-broadcast-banner {
+    .stage[data-phase="ended"] .host-broadcast-banner,
+    .stage[data-phase="guessing"] .shot-call-banner,
+    .stage[data-phase="results"] .shot-call-banner,
+    .stage[data-phase="ended"] .shot-call-banner {
       position: absolute;
       top: calc(var(--live-logo-reserve) - 0.15em);
       left: 50%;
@@ -6102,6 +6105,10 @@
       z-index: 36;
       width: min(52%, 36em);
       margin: 0;
+    }
+
+    .stage:has(.host-broadcast-banner:not([hidden])) .shot-call-banner {
+      top: calc(var(--live-logo-reserve) + 1.55em);
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -6255,6 +6262,7 @@
         </div>
 
         <p class="host-broadcast-banner" id="displayBroadcast" hidden></p>
+        <p class="shot-call-banner" id="shotCallBanner" hidden></p>
         <div class="universal-hud" id="universalHud" hidden></div>
 
         <div class="bingo-display" id="bingoDisplay" hidden aria-live="polite">
@@ -6418,6 +6426,7 @@
       leaderboardOverlay: document.getElementById("leaderboardOverlay"),
       leaderboardList: document.getElementById("leaderboardList"),
       displayBroadcast: document.getElementById("displayBroadcast"),
+      shotCallBanner: document.getElementById("shotCallBanner"),
       universalHud: document.getElementById("universalHud"),
       bingoDisplay: document.getElementById("bingoDisplay"),
       bingoLastCall: document.getElementById("bingoLastCall"),
@@ -6931,6 +6940,18 @@
       }
       els.displayBroadcast.hidden = false;
       els.displayBroadcast.textContent = text;
+    }
+
+    function renderShotCallBanner(state) {
+      const text = String(state.shotCallBanner || "").trim();
+      if (!els.shotCallBanner) return;
+      if (!text) {
+        els.shotCallBanner.hidden = true;
+        els.shotCallBanner.textContent = "";
+        return;
+      }
+      els.shotCallBanner.hidden = false;
+      els.shotCallBanner.textContent = text;
     }
 
     function renderUniversalHud(state) {
@@ -9697,6 +9718,7 @@
       renderSolveFanfare(currentState, previousPhase);
       renderChampionFanfare(currentState);
       renderDisplayBroadcast(currentState);
+      renderShotCallBanner(currentState);
       renderUniversalHud(currentState);
       renderLeaderboardOverlay(currentState);
       syncAwardAllBallsFanfare(currentState);

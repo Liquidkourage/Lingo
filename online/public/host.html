@@ -1568,6 +1568,13 @@
       color: var(--show-green);
     }
 
+    .host-shot-call {
+      margin: 0 0 8px;
+      color: var(--show-cyan);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
     .host-watch {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -1761,6 +1768,7 @@
       <div class="host-grid">
         <section class="host-panel host-primary" aria-label="Run the round">
           <h2 class="panel-kicker">Run the round</h2>
+          <p id="hostShotCall" class="host-shot-call" hidden></p>
 
           <div class="word-hero-row">
             <div class="field field-word">
@@ -3388,6 +3396,12 @@
       renderHostUnsubmitted(state);
       if (els.hostBroadcastInput && !hostDirtyFields.has('hostBroadcast')) {
         els.hostBroadcastInput.value = String(state.hostBroadcast || '');
+      }
+      const hostShotCall = document.getElementById('hostShotCall');
+      if (hostShotCall) {
+        const shotText = String(state.shotCallBanner || '').trim();
+        hostShotCall.hidden = !shotText;
+        hostShotCall.textContent = shotText;
       }
       if (els.scrambleWordDisplay) {
         els.scrambleWordDisplay.value = String(state.scrambleWord || '');

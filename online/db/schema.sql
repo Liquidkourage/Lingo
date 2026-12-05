@@ -289,3 +289,30 @@ create table if not exists show_recap_rounds (
   solvers jsonb not null default '[]'::jsonb,
   primary key (show_id, round_number)
 );
+
+create table if not exists shot_calls (
+  id bigserial primary key,
+  session_id text not null,
+  round_number integer not null,
+  guess_window_seq integer not null,
+  caller_player_id bigint not null,
+  caller_name text not null,
+  word text not null,
+  created_at timestamptz not null default now(),
+  settled_at timestamptz,
+  correct boolean,
+  unique (session_id, round_number, guess_window_seq, caller_player_id)
+);
+
+create index if not exists idx_shot_calls_open
+  on shot_calls (session_id, round_number, guess_window_seq)
+  where settled_at is null;
+
+create table if not exists shot_call_doubts (
+  shot_call_id bigint not null references shot_calls(id) on delete cascade,
+  player_id bigint not null,
+  doubter_name text not null,
+  created_at timestamptz not null default now(),
+  paid boolean not null default false,
+  primary key (shot_call_id, player_id)
+);
