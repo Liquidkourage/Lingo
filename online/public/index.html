@@ -1983,10 +1983,10 @@
               <button id="authTabLogin" class="secondary auth-tab" type="button" data-auth-tab="login">Log in</button>
               <button id="authTabRegister" class="secondary auth-tab" type="button" data-auth-tab="register">Create account</button>
             </div>
-            <form id="authGuestForm" class="auth-form is-active" autocomplete="on">
+            <form id="authGuestForm" class="auth-form is-active" autocomplete="off">
               <div class="auth-field">
                 <label for="guestDisplayName">Display name</label>
-                <input id="guestDisplayName" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="How you appear on the venue screen" />
+                <input id="guestDisplayName" type="text" maxlength="40" name="venue-display-name" autocomplete="off" spellcheck="false" placeholder="On the venue screen" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" readonly />
               </div>
               <div class="auth-actions">
                 <button id="useSharedNameBtn" class="secondary" type="button" hidden style="min-height:44px">Use this name</button>
@@ -2348,6 +2348,7 @@
     let playerLiveStop = null;
     let tickTimer = null;
     let guessDraftDirty = false;
+    let guestNameDraftDirty = false;
     let lastPlayPhase = 'idle';
     const ILLEGAL_GUESS_MESSAGE = "Not a word. You can't submit that.";
     let blockedIllegalGuess = '';
@@ -2719,6 +2720,22 @@
 
     function clearGuestDisplayName() {
       localStorage.removeItem('lingo_guest_display_name');
+    }
+
+    function fillGuestNameIfUntouched() {
+      const input = els.guestDisplayName;
+      if (!input || guestNameDraftDirty) return;
+      if (document.activeElement === input) return;
+      if (input.value.trim()) return;
+      const saved = getGuestDisplayName();
+      if (saved) input.value = saved;
+    }
+
+    function noteGuestNameDraft() {
+      const input = els.guestDisplayName;
+      if (!input) return;
+      guestNameDraftDirty = true;
+      if (!input.value.trim()) clearGuestDisplayName();
     }
 
     function setAuthMode(mode, options = {}) {
@@ -3129,7 +3146,13 @@
         els.useSharedNameBtn.onclick = () => {
           if (els.guestDisplayName) els.guestDisplayName.value = name.slice(0, 40);
         };
-        if (els.guestDisplayName && !els.guestDisplayName.value.trim() && !isViewerJoined()) {
+        if (
+          els.guestDisplayName
+          && !guestNameDraftDirty
+          && !els.guestDisplayName.value.trim()
+          && document.activeElement !== els.guestDisplayName
+          && !isViewerJoined()
+        ) {
           els.guestDisplayName.value = name.slice(0, 40);
         }
       } catch {
@@ -4614,9 +4637,7 @@
           clearPlayerToken();
         }
         setAuthMode('signed-out');
-        if (els.guestDisplayName && getGuestDisplayName()) {
-          els.guestDisplayName.value = getGuestDisplayName();
-        }
+        fillGuestNameIfUntouched();
       }
 
       if (viewer && viewer.isChampion) {
@@ -4717,6 +4738,7 @@
         clearPlayerToken();
         if (!authToken) {
           accountUsername = getGuestDisplayName();
+          guestNameDraftDirty = false;
           setAuthMode('signed-out');
           setAuthTab('guest');
           if (els.guestDisplayName) {
@@ -4981,6 +5003,13 @@
     els.authTabGuest.addEventListener('click', () => setAuthTab('guest'));
     els.authTabLogin.addEventListener('click', () => setAuthTab('login'));
     els.authTabRegister.addEventListener('click', () => setAuthTab('register'));
+    els.guestDisplayName?.addEventListener('pointerdown', () => {
+      els.guestDisplayName.removeAttribute('readonly');
+    });
+    els.guestDisplayName?.addEventListener('focus', () => {
+      els.guestDisplayName.removeAttribute('readonly');
+    });
+    els.guestDisplayName?.addEventListener('input', noteGuestNameDraft);
     els.authGuestForm.addEventListener('submit', (event) => {
       joinAsGuest(event).catch(() => {});
     });
@@ -5062,9 +5091,7 @@
       await restoreAccountSession();
       syncJoinCodeUI();
 
-      if (els.guestDisplayName && getGuestDisplayName()) {
-        els.guestDisplayName.value = getGuestDisplayName();
-      }
+      fillGuestNameIfUntouched();
       offerSharedName().catch(() => {});
 
       const joinCode = activeJoinCode();
