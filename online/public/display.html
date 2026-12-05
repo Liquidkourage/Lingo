@@ -5532,10 +5532,6 @@
       background: #10141c;
     }
 
-    .stage[data-phase="idle"] .player-card[data-phone="true"][data-monarch="true"] .phone-screen {
-      padding-top: 48cqh;
-    }
-
     .stage[data-phase="idle"] .player-card[data-phone="true"][data-lingo-ambassador="true"] .phone-screen {
       padding-top: 28cqh;
     }
@@ -5592,19 +5588,26 @@
     }
 
     .stage[data-phase="idle"] .player-card[data-phone="true"] .player-crown {
-      top: 2%;
+      top: 0;
       left: 50%;
       right: auto;
       width: auto;
       height: auto;
       translate: -50% 0;
-      z-index: 6;
-      filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 8px rgba(255, 204, 0, 0.55));
+      z-index: 4;
+      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 6px rgba(255, 204, 0, 0.45));
     }
 
     .stage[data-phase="idle"] .player-card[data-phone="true"] .player-crown img {
-      width: clamp(36px, 40cqh, 68px);
-      height: clamp(36px, 40cqh, 68px);
+      width: 24px;
+      height: 19px;
+    }
+
+    .stage[data-phase="idle"] .player-card[data-phone="true"] .player-crown-title {
+      margin-top: 0;
+      font-size: 8px;
+      letter-spacing: 0.08em;
+      line-height: 1;
     }
 
     .stage[data-phase="idle"] .phone-cipher {
@@ -5652,27 +5655,30 @@
     .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-crown,
     .stage[data-phase="results"] .player-card[data-phone="true"] .player-crown,
     .stage[data-phase="ended"] .player-card[data-phone="true"] .player-crown {
-      top: 12.6%;
+      top: 0;
       left: 50%;
       right: auto;
       width: auto;
       height: auto;
       translate: -50% 0;
-      z-index: 6;
-      filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 8px rgba(255, 204, 0, 0.55));
+      z-index: 4;
+      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 6px rgba(255, 204, 0, 0.45));
     }
 
     .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-crown img,
     .stage[data-phase="results"] .player-card[data-phone="true"] .player-crown img,
     .stage[data-phase="ended"] .player-card[data-phone="true"] .player-crown img {
-      width: clamp(28px, 24cqw, 46px);
-      height: clamp(28px, 24cqw, 46px);
+      width: 22px;
+      height: 17px;
     }
 
-    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-monarch="true"] .phone-screen,
-    .stage[data-phase="results"] .player-card[data-phone="true"][data-monarch="true"] .phone-screen,
-    .stage[data-phase="ended"] .player-card[data-phone="true"][data-monarch="true"] .phone-screen {
-      padding-top: 48%;
+    .stage[data-phase="guessing"] .player-crown-title,
+    .stage[data-phase="results"] .player-crown-title,
+    .stage[data-phase="ended"] .player-crown-title {
+      margin-top: 0;
+      font-size: 8px;
+      letter-spacing: 0.06em;
+      line-height: 1;
     }
 
     .stage[data-phase="guessing"] .player-card[data-phone="true"][data-lingo-ambassador="true"] .phone-screen,
@@ -5681,9 +5687,6 @@
       padding-top: 22%;
     }
 
-    .stage[data-phase="guessing"] .player-crown-title,
-    .stage[data-phase="results"] .player-crown-title,
-    .stage[data-phase="ended"] .player-crown-title,
     .stage[data-phase="guessing"] .player-badge-title,
     .stage[data-phase="results"] .player-badge-title,
     .stage[data-phase="ended"] .player-badge-title {
