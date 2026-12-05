@@ -3697,7 +3697,7 @@ app.post("/api/public/host-message", async (req, res) => {
   const authToken = normalizePlayerToken(req.body.authToken);
   const message = String(req.body.message || "").trim();
   if (!playerToken && !authToken) {
-    res.status(400).json({ ok: false, error: "Sign in and join the game first." });
+    res.status(400).json({ ok: false, error: "Join the game first." });
     return;
   }
   if (!message) {

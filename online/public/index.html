@@ -728,9 +728,11 @@
     }
 
     .host-message-compose {
-      margin-top: 0.55rem;
-      padding-top: 0.55rem;
-      border-top: 1px solid rgba(255, 204, 0, 0.2);
+      margin: 0 0 0.75rem;
+      padding: 0.55rem 0.7rem 0.65rem;
+      border: var(--contrast-stroke) solid rgba(255, 204, 0, 0.28);
+      border-radius: 0.2em;
+      background: rgba(0, 0, 0, 0.35);
     }
 
     .host-message-compose[hidden] {
@@ -756,6 +758,11 @@
     .host-message-row input {
       flex: 1;
       min-width: 0;
+    }
+
+    .host-message-row input,
+    .host-message-row button {
+      min-height: 44px;
     }
 
     .host-message-row button {
@@ -1982,6 +1989,14 @@
         <button id="leaveGameBtn" class="secondary play-leave-btn" type="button">Leave game</button>
       </section>
 
+      <div class="host-message-compose" id="hostMessageCompose" hidden>
+        <label class="field-label" for="hostMessageInput">Message host</label>
+        <div class="host-message-row">
+          <input id="hostMessageInput" type="text" maxlength="160" placeholder="Quick note to the host…" autocomplete="off" />
+          <button id="hostMessageSend" class="secondary" type="button">Send</button>
+        </div>
+      </div>
+
       <div class="play-setup" id="playSetup">
         <section class="play-setup-panel" id="playIdentity" data-auth-mode="signed-out" aria-label="Join the game">
           <div class="auth-signed-out" id="authSignedOut">
@@ -2088,13 +2103,6 @@
                 <button id="changePasswordBtn" class="secondary" type="button">Change password</button>
               </div>
             </details>
-          </div>
-          <div class="host-message-compose" id="hostMessageCompose" hidden>
-            <label class="field-label" for="hostMessageInput">Message host</label>
-            <div class="host-message-row">
-              <input id="hostMessageInput" type="text" maxlength="160" placeholder="Quick note to the host…" autocomplete="off" />
-              <button id="hostMessageSend" class="secondary" type="button">Send</button>
-            </div>
           </div>
         </section>
       </div>
@@ -4313,20 +4321,18 @@
       if (els.leaveGameBtn) {
         els.leaveGameBtn.disabled = !joined;
       }
+      els.hostMessageCompose.hidden = !joined;
 
       if (!signedInPanel) {
-        els.hostMessageCompose.hidden = true;
         return;
       }
       els.lobbyToggle.disabled = false;
       if (joined) {
         els.lobbyToggle.textContent = 'Leave game';
         els.lobbyToggle.className = 'secondary lobby-toggle';
-        els.hostMessageCompose.hidden = isBingoMode(currentState);
       } else {
         els.lobbyToggle.textContent = 'Join game';
         els.lobbyToggle.className = 'good lobby-toggle';
-        els.hostMessageCompose.hidden = true;
       }
     }
 
