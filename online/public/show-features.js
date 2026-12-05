@@ -93,9 +93,9 @@
     });
   }
 
-  const WILLO_WIDTH = 700;
-  const WILLO_HEIGHT = Math.round(WILLO_WIDTH * (660 / 1102));
-  const BALL_SIZE = 48;
+  const WILLO_W = 600;
+  const WILLO_H = Math.round(WILLO_W * (578 / 1070));
+  const BALL_SIZE = 46;
 
   function clampStage(min, max, value) {
     return Math.max(min, Math.min(max, value));
@@ -112,30 +112,53 @@
     };
   }
 
-  function chaseTargets(container, count) {
+  function cardsOnScreen(container, count) {
     const stage = container.closest(".stage");
+    const stageRect = stage ? stage.getBoundingClientRect() : null;
     const cards = stage
       ? [...stage.querySelectorAll(".player-board .player-card")].filter((card) => {
         const box = card.getBoundingClientRect();
-        return box.width > 8 && box.height > 8;
+        if (box.width < 8 || box.height < 8) return false;
+        return box.right > stageRect.left + 4
+          && box.left < stageRect.right - 4
+          && box.bottom > stageRect.top + 4
+          && box.top < stageRect.bottom - 4;
       })
       : [];
-    const targets = cards.map((card) => {
-      const chip = card.querySelector(".player-balls") || card;
-      const point = stagePoint(chip, stage);
+    const spots = cards.map((card) => {
+      const point = stagePoint(card, stage);
       return {
         card,
-        x: clampStage(56, 1864, point.x),
-        y: clampStage(140, 1030, point.y),
+        x: clampStage(48, 1872, point.x),
+        y: clampStage(120, 1040, point.y),
       };
     });
-    if (targets.length) return targets.sort((a, b) => a.x - b.x || a.y - b.y);
-    const total = Math.max(8, Math.min(Number(count) || 12, 16));
-    return Array.from({ length: total }, (_, index) => ({
-      card: null,
-      x: 160 + index * (1600 / Math.max(1, total - 1)),
-      y: 900,
-    }));
+    if (!spots.length) {
+      const total = Math.max(8, Math.min(Number(count) || 12, 16));
+      return Array.from({ length: total }, (_, index) => ({
+        card: null,
+        row: 0,
+        x: 160 + index * (1600 / Math.max(1, total - 1)),
+        y: 900,
+      }));
+    }
+    spots.sort((a, b) => a.y - b.y || a.x - b.x);
+    const rows = [];
+    spots.forEach((spot) => {
+      const row = rows[rows.length - 1];
+      if (!row || Math.abs(spot.y - row[0].y) > 80) rows.push([spot]);
+      else row.push(spot);
+    });
+    const ordered = [];
+    rows.forEach((row, index) => {
+      row.sort((a, b) => a.x - b.x);
+      if (index % 2) row.reverse();
+      row.forEach((spot) => {
+        spot.row = index;
+        ordered.push(spot);
+      });
+    });
+    return ordered;
   }
 
   function triggerBallsplosion(container, count) {
@@ -160,23 +183,33 @@
 
     const walk = document.createElement("div");
     walk.className = "willo-walk";
-    walk.style.setProperty("--willo-width", `${WILLO_WIDTH}px`);
-    walk.style.setProperty("--willo-height", `${WILLO_HEIGHT}px`);
-    const bob = document.createElement("div");
-    bob.className = "willo-bob";
-    [0, 1].forEach((frame) => {
-      const stride = document.createElement("img");
-      stride.className = `willo-stride ${frame === 0 ? "is-a" : "is-b"}`;
-      stride.src = `/assets/willo-stride-${frame}.png`;
-      stride.alt = frame === 0 ? "WILLO" : "";
-      stride.draggable = false;
-      bob.appendChild(stride);
+    walk.style.setProperty("--willo-width", `${WILLO_W}px`);
+    walk.style.setProperty("--willo-height", `${WILLO_H}px`);
+    walk.style.width = `${WILLO_W}px`;
+    walk.style.height = `${WILLO_H}px`;
+    walk.style.transformOrigin = "center center";
+    const turn = document.createElement("div");
+    turn.className = "willo-turn";
+    const poses = {};
+    [
+      ["hop", "/assets/willo-hop.png", "WILLO"],
+      ["drop", "/assets/willo-drop.png", ""],
+    ].forEach(([name, src, alt]) => {
+      const img = document.createElement("img");
+      img.className = "willo-pose";
+      img.dataset.pose = name;
+      img.src = src;
+      img.alt = alt;
+      img.draggable = false;
+      turn.appendChild(img);
+      poses[name] = img;
     });
-    walk.appendChild(bob);
+    walk.appendChild(turn);
     container.appendChild(walk);
 
-    const targets = chaseTargets(container, count);
-    const balls = targets.map((target, index) => {
+    const targets = cardsOnScreen(container, count);
+    container.dataset.willoDrops = String(targets.length);
+    const balls = targets.map((target) => {
       const el = document.createElement("span");
       el.className = "chase-ball";
       container.appendChild(el);
@@ -185,24 +218,20 @@
         card: target.card,
         x: target.x,
         y: target.y,
-        startX: -60 - (targets.length - 1 - index) * 70,
-        laneY: clampStage(120, 1000, target.y - 78 + ((index % 3) - 1) * 16),
-        dropping: false,
-        dropStart: 0,
-        settled: false,
-        settleUntil: 0,
-        done: false,
-        caught: false,
+        row: target.row || 0,
+        born: false,
+        landed: false,
         rotation: 0,
       };
     });
 
     let frame = 0;
     let finished = false;
-    let noseX = -WILLO_WIDTH;
-    let exitAt = 0;
+    let poseName = "";
     const started = performance.now();
-    const safety = window.setTimeout(finish, reduced ? 1600 : 8000);
+    const slot = targets.length > 16 ? 300 : 380;
+    const showMs = 160 + targets.length * slot + 700;
+    const safety = window.setTimeout(finish, reduced ? 1600 : showMs + 1200);
 
     function placeBall(ball, x, y, scale, opacity) {
       ball.el.style.opacity = String(opacity);
@@ -222,93 +251,107 @@
       container._communismClear = null;
     }
 
+    function setPose(name) {
+      if (poseName === name) return;
+      poseName = name;
+      Object.keys(poses).forEach((key) => {
+        poses[key].style.opacity = key === name ? "1" : "0";
+      });
+    }
+
+    function mouthOf(left, top, pose, face) {
+      const localX = pose === "drop" ? 0.84 : 0.9;
+      const localY = pose === "drop" ? 0.64 : 0.4;
+      const visualX = face > 0 ? localX : 1 - localX;
+      return { x: left + visualX * WILLO_W, y: top + localY * WILLO_H };
+    }
+
+    function dock(spot, pose, face) {
+      const localX = pose === "drop" ? 0.84 : 0.9;
+      const localY = pose === "drop" ? 0.64 : 0.4;
+      const visualX = face > 0 ? localX : 1 - localX;
+      return {
+        left: spot.x - visualX * WILLO_W,
+        top: spot.y - 28 - localY * WILLO_H,
+      };
+    }
+
     if (reduced) {
-      const left = (1920 - WILLO_WIDTH) / 2;
-      const top = 280;
-      walk.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+      setPose("drop");
+      const home = dock(targets[0] || { x: 960, y: 700 }, "drop", 1);
+      walk.style.transform = `translate3d(${home.left}px, ${home.top}px, 0)`;
       balls.forEach((ball) => {
-        ball.rotation = 20;
-        placeBall(ball, ball.x, ball.y, 0.7, 1);
+        ball.rotation = 12;
+        placeBall(ball, ball.x, ball.y, 0.62, 1);
         if (ball.card) ball.card.classList.add("is-ball-catch");
       });
       container._communismClear = finish;
       return;
     }
 
+    const first = targets[0] || { x: 960, y: 780, row: 0 };
+    const intro = { x: first.x - 640, y: first.y, row: first.row };
+    let anchor = null;
+
     function tick(now) {
       if (finished) return;
       const elapsed = now - started;
-      let rolling = 0;
-      let live = 0;
-      let leadX = null;
-      let packY = 780;
-      balls.forEach((ball) => {
-        if (ball.done) return;
-        live += 1;
-        const travel = 600 * Math.max(0, elapsed - 220) / 1000;
-        const x = ball.startX + travel;
-        if (!ball.dropping && x >= ball.x) {
-          ball.dropping = true;
-          ball.dropStart = now;
-        }
-        if (ball.dropping) {
-          if (!ball.settled) {
-            const progress = Math.min(1, (now - ball.dropStart) / 380);
-            const ease = 1 - (1 - progress) ** 3;
-            const y = ball.laneY + (ball.y - ball.laneY) * ease;
-            ball.rotation += 24 * (1 - progress);
-            placeBall(ball, ball.x, y, 1 - ease * 0.38, 1);
-            if (progress >= 1) {
-              ball.settled = true;
-              ball.settleUntil = now + 700;
-              if (!ball.caught) {
-                ball.caught = true;
-                const ring = document.createElement("span");
-                ring.className = "chase-land";
-                ring.style.left = `${ball.x}px`;
-                ring.style.top = `${ball.y}px`;
-                container.appendChild(ring);
-                if (ball.card) ball.card.classList.add("is-ball-catch");
-              }
-            }
-            return;
-          }
-          if (now < ball.settleUntil) {
-            placeBall(ball, ball.x, ball.y, 0.58, 1);
-            return;
-          }
-          ball.done = true;
-          ball.el.style.opacity = "0";
-          return;
-        }
-        const y = ball.laneY - Math.abs(Math.sin(x / 22)) * 18;
-        ball.rotation = (x - ball.startX) * 8;
-        placeBall(ball, x, y, 1, x < -10 ? 0 : 1);
-        rolling += 1;
-        if (x > -20) leadX = leadX == null ? x : Math.max(leadX, x);
-        packY = y;
-      });
-
-      const aim = rolling
-        ? (leadX == null ? -80 : leadX - 150) + Math.sin(elapsed / 95) * 160
-        : (live ? 1760 : 2400);
-      noseX += (aim - noseX) * (rolling ? 0.28 : 0.14);
-      const hop = Math.abs(Math.sin(elapsed / 78)) * 110;
-      const leapWave = Math.sin(elapsed / 540);
-      const leap = leapWave > 0.62 ? ((leapWave - 0.62) / 0.38) ** 2 * 230 : 0;
-      const ground = packY - WILLO_HEIGHT + 36;
-      const top = Math.max(6, ground - hop - leap);
-      const tilt = Math.sin(elapsed / 85) * 8;
-      const bulk = 1 + Math.min(0.14, leap / 1800);
-      walk.style.transform = `translate3d(${noseX - WILLO_WIDTH * 0.84}px, ${top}px, 0) rotate(${tilt}deg) scale(${bulk})`;
-
-      if (!live) {
-        if (!exitAt) exitAt = now;
-        if (now - exitAt > 640) {
-          finish();
-          return;
-        }
+      if (elapsed >= showMs) {
+        finish();
+        return;
       }
+      const index = Math.min(targets.length - 1, Math.max(0, Math.floor(Math.max(0, elapsed - 160) / slot)));
+      const into = Math.min(1, Math.max(0, (elapsed - 160 - index * slot) / slot));
+      const spot = targets[index];
+      const prev = index === 0 ? intro : targets[index - 1];
+      const face = spot.x >= prev.x ? 1 : -1;
+      const traveling = into < 0.62;
+      const pose = traveling ? "hop" : "drop";
+      const travel = traveling ? into / 0.62 : 1;
+      const ease = 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, travel));
+      const to = dock(spot, pose, face);
+      if (!anchor) anchor = dock(intro, "hop", face);
+      const rowHop = prev.row !== spot.row ? 200 : 130;
+      const hop = Math.sin(Math.PI * Math.min(1, travel)) * rowHop;
+      const left = anchor.left + (to.left - anchor.left) * ease;
+      const top = Math.max(4, anchor.top + (to.top - anchor.top) * ease - hop);
+      if (into >= 0.98) anchor = { left: to.left, top: to.top };
+      const tilt = face * Math.sin(Math.PI * Math.min(1, travel)) * 7;
+      setPose(pose);
+      turn.style.transform = face < 0 ? "scaleX(-1)" : "";
+      walk.style.transform = `translate3d(${left}px, ${top}px, 0) rotate(${tilt}deg)`;
+
+      const mouth = mouthOf(left, top, pose, face);
+      const ball = balls[index];
+      if (ball && !traveling && !ball.born) {
+        ball.born = true;
+        ball.bornAt = now;
+        ball.fromX = mouth.x;
+        ball.fromY = mouth.y;
+      }
+      balls.forEach((item) => {
+        if (!item.born) return;
+        if (item.landed) {
+          placeBall(item, item.x, item.y, 0.92, 1);
+          return;
+        }
+        const age = Math.min(1, (now - item.bornAt) / 260);
+        const drop = age * age;
+        const x = item.fromX + (item.x - item.fromX) * age;
+        const y = item.fromY + (item.y - item.fromY) * drop;
+        item.rotation += 28;
+        placeBall(item, x, y, 1 - age * 0.08, 1);
+        if (age >= 1) {
+          item.landed = true;
+          placeBall(item, item.x, item.y, 0.92, 1);
+          const ring = document.createElement("span");
+          ring.className = "chase-land";
+          ring.style.left = `${item.x}px`;
+          ring.style.top = `${item.y}px`;
+          container.appendChild(ring);
+          if (item.card) item.card.classList.add("is-ball-catch");
+        }
+      });
       frame = window.requestAnimationFrame(tick);
     }
 
