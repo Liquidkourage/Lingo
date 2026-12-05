@@ -2687,6 +2687,7 @@ function serializeState(row) {
     leaderboardVisible: Boolean(row.leaderboard_visible),
     playerCardLayout: normalizedPlayerCardLayout(row.player_card_layout),
     awardAllBallsSeq: Number(row.award_all_balls_seq || 0),
+    awardAllBallsCount: Math.max(1, Math.min(5, Math.round(Number(row.award_all_balls_count) || 1))),
     scrambleWord: String(row.scramble_word || ""),
     championDisplayName: getEffectiveChampion(row),
     firstSolverPlayerId: row.first_solver_player_id ? Number(row.first_solver_player_id) : null,
@@ -4300,6 +4301,15 @@ async function buildLiveShowSnapshot(state, client = pool) {
   };
 }
 
+function communismBallCount(body) {
+  if (body == null || body.balls == null || body.balls === "") return 1;
+  const count = Math.round(Number(body.balls));
+  if (!Number.isFinite(count) || count < 1 || count > 5) {
+    throw new Error("Communism can award 1 to 5 balls.");
+  }
+  return count;
+}
+
 async function handleAdminAction(action, body) {
   if (action === "create-event") {
     let code = "";
@@ -4791,21 +4801,28 @@ async function handleAdminAction(action, body) {
       }
     }
     case "award-all-balls": {
+      const balls = communismBallCount(body);
       const client = await pool.connect();
       try {
         await client.query("begin");
         const updated = await client.query(
           `update players
-           set balls = balls + 1,
+           set balls = balls + $1,
                updated_at = now()
-           where session_id = $1
+           where session_id = $2
            returning id, user_id, display_name, balls`,
-          [state.session_id],
+          [balls, state.session_id],
         );
         for (const seat of updated.rows) {
           if (!seat.user_id) continue;
-          await playerAccounts.adjustBallsEarned(client, seat.user_id, 1);
+          await playerAccounts.adjustBallsEarned(client, seat.user_id, balls);
         }
+        await client.query(
+          `update app_state
+           set award_all_balls_count = $1
+           where event_code = $2`,
+          [balls, currentEventCode()],
+        );
         await showRecap.syncPlayers(client, {
           eventCode: currentEventCode(),
           sessionId: state.session_id,

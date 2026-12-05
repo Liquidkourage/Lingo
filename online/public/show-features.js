@@ -253,8 +253,9 @@
     return spots;
   }
 
-  function triggerBallsplosion(container, count) {
+  function triggerBallsplosion(container, count, ballsEach) {
     if (!container) return;
+    const giftCount = Math.max(1, Math.min(5, Math.round(Number(ballsEach) || 1)));
     if (typeof container._communismClear === "function") {
       container._communismClear();
     }
@@ -270,7 +271,9 @@
     topLine.textContent = "Doggo decrees communism";
     const bottomLine = document.createElement("p");
     bottomLine.className = "willo-banner willo-banner-line";
-    bottomLine.textContent = "Enjoy, Ballsheviks!";
+    bottomLine.textContent = giftCount === 1
+      ? "Enjoy, Ballsheviks!"
+      : `${giftCount} balls each. Enjoy, Ballsheviks!`;
     container.append(topLine, bottomLine);
 
     const actor = document.createElement("div");
@@ -309,7 +312,10 @@
     let modeSteps = 0;
     let emptySteps = 0;
     const dropFrames = WILLO_DROP_PLAY_END - WILLO_DROP_START + 1;
-    const safety = window.setTimeout(finish, reduced ? 1600 : 4000 + targets.length * 1800);
+    const safety = window.setTimeout(
+      finish,
+      reduced ? 1600 : 4000 + targets.length * (900 + giftCount * 700),
+    );
 
     function releaseFootX(spot) {
       return spot.x - (WILLO_MOUTH_X - WILLO_FOOT_X);
@@ -366,13 +372,19 @@
       ball.el.style.transform = `translate3d(${ball.x - BALL_DRAW_W / 2}px, ${y - BALL_DRAW_H / 2}px, 0)`;
     }
 
+    function giftOffset(slot) {
+      if (giftCount <= 1) return 0;
+      const gap = Math.min(18, 72 / (giftCount - 1));
+      return (slot - (giftCount - 1) / 2) * gap;
+    }
+
     function spawnBall(spot) {
       const el = makeBall();
       container.appendChild(el);
       const mouthY = footY - WILLO_FOOT_Y + WILLO_MOUTH_Y;
       const ball = {
         el,
-        x: footX - WILLO_FOOT_X + WILLO_MOUTH_X,
+        x: footX - WILLO_FOOT_X + WILLO_MOUTH_X + giftOffset(spot.giftIndex || 0),
         mouthY,
         y: mouthY,
         prevY: mouthY,
@@ -428,19 +440,21 @@
       paintSprite();
       placeActor(footX);
       targets.forEach((spot) => {
-        const el = makeBall();
-        container.appendChild(el);
-        const ball = {
-          el,
-          x: spot.x,
-          y: spot.landY || spot.y,
-          prevY: spot.landY || spot.y,
-          landed: true,
-          card: spot.card,
-        };
-        if (spot.card) spot.card.classList.add("is-ball-catch");
-        loose.push(ball);
-        placeBall(ball, ball.y);
+        for (let slot = 0; slot < giftCount; slot += 1) {
+          const el = makeBall();
+          container.appendChild(el);
+          const ball = {
+            el,
+            x: spot.x + giftOffset(slot),
+            y: spot.landY || spot.y,
+            prevY: spot.landY || spot.y,
+            landed: true,
+            card: spot.card,
+          };
+          if (spot.card) spot.card.classList.add("is-ball-catch");
+          loose.push(ball);
+          placeBall(ball, ball.y);
+        }
       });
     }
 
@@ -475,12 +489,20 @@
         }
         showDog("full", abs);
         if (modeSteps >= dropFrames * DOGGO_DROP_HOLDS) {
-          nextDrop += 1;
-          if (nextDrop >= targets.length) {
-            mode = "empty";
-            emptySteps = 0;
+          const spot = targets[nextDrop];
+          spot.giftIndex = (spot.giftIndex || 0) + 1;
+          if (spot.giftIndex < giftCount) {
+            mode = "drop";
+            modeSteps = 0;
+            released = false;
           } else {
-            mode = "carry";
+            nextDrop += 1;
+            if (nextDrop >= targets.length) {
+              mode = "empty";
+              emptySteps = 0;
+            } else {
+              mode = "carry";
+            }
           }
         }
       } else if (mode === "carry") {

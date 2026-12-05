@@ -394,6 +394,44 @@
       font-weight: 700;
     }
 
+    .communism-row {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      margin: 0 0 0.45rem;
+    }
+
+    .communism-row .communism-label {
+      font-size: 0.62rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: rgba(180, 198, 220, 0.75);
+    }
+
+    .communism-count {
+      display: flex;
+      gap: 0.28rem;
+    }
+
+    .communism-count-btn {
+      min-width: 36px;
+      min-height: 36px;
+      padding: 0 0.35rem;
+      border-radius: 8px;
+      border: 1px solid rgba(230, 184, 0, 0.4);
+      background: rgba(0, 0, 0, 0.28);
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .communism-count-btn.is-selected {
+      background: #e0b84a;
+      color: #1a1200;
+      border-color: #ffe08a;
+    }
+
     .tuning-row {
       display: flex;
       flex-wrap: wrap;
@@ -1781,6 +1819,16 @@
 
           <div class="flow-section">
             <p class="flow-section-label">Round flow</p>
+            <div class="communism-row">
+              <span class="communism-label">Balls each</span>
+              <div class="communism-count" role="group" aria-label="How many balls each player gets">
+                <button type="button" class="communism-count-btn is-selected" data-balls="1" aria-pressed="true">1</button>
+                <button type="button" class="communism-count-btn" data-balls="2" aria-pressed="false">2</button>
+                <button type="button" class="communism-count-btn" data-balls="3" aria-pressed="false">3</button>
+                <button type="button" class="communism-count-btn" data-balls="4" aria-pressed="false">4</button>
+                <button type="button" class="communism-count-btn" data-balls="5" aria-pressed="false">5</button>
+              </div>
+            </div>
             <div class="flow-actions">
               <button id="revealResultsBtn" class="warning btn-flow" type="button">Reveal results</button>
               <button id="continueRoundBtn" class="good btn-flow" type="button">Continue guessing</button>
@@ -1979,7 +2027,7 @@
               <summary>Host runbook</summary>
               <p style="margin:0.45rem 0 0;font-size:0.82rem;line-height:1.45;color:rgba(200,220,245,0.82);">
                 Hard reset before doors. Set word or queue, then Start round. Reveal results when ready or let auto-reveal run.
-                Communism adds a ball to everyone. Start bingo when TYPE-O ends — phones switch automatically.
+                Communism adds 1 to 5 balls to everyone. Start bingo when TYPE-O ends — phones switch automatically.
               </p>
             </details>
           </div>
@@ -2066,7 +2114,7 @@
     </div>
   </div>
 
-  <script src="/show-features.js?v=14"></script>
+  <script src="/show-features.js?v=15"></script>
   <script>
     const PHASE_LABELS = {
       idle: 'Sign up open',
@@ -4006,11 +4054,24 @@
         setStatus(els.showToolsStatus, error.message || 'Could not set champion.', 'error');
       }
     });
+    let communismBalls = 1;
+    document.querySelectorAll('.communism-count-btn').forEach((button) => {
+      button.addEventListener('click', () => {
+        communismBalls = Math.max(1, Math.min(5, Number(button.dataset.balls) || 1));
+        document.querySelectorAll('.communism-count-btn').forEach((other) => {
+          const selected = other === button;
+          other.classList.toggle('is-selected', selected);
+          other.setAttribute('aria-pressed', selected ? 'true' : 'false');
+        });
+      });
+    });
     els.awardAllBallsBtn.addEventListener('click', async () => {
       setStatus(els.actionStatus, '');
+      const balls = communismBalls;
+      const phrase = balls === 1 ? 'every player +1 ball' : `every player +${balls} balls`;
       try {
-        await runAction('award-all-balls', {}, 'Communism — every player +1 ball.');
-        setStatus(els.actionStatus, 'Communism — every player +1 ball.', 'success');
+        await runAction('award-all-balls', { balls }, `Communism — ${phrase}.`);
+        setStatus(els.actionStatus, `Communism — ${phrase}.`, 'success');
       } catch (error) {
         setStatus(els.actionStatus, error.message || 'Could not award balls.', 'error');
       }

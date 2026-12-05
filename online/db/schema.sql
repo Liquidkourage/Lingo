@@ -178,6 +178,7 @@ create index if not exists idx_players_user_session on players(session_id, user_
 alter table app_state add column if not exists host_broadcast text not null default '';
 alter table app_state add column if not exists leaderboard_visible boolean not null default false;
 alter table app_state add column if not exists award_all_balls_seq integer not null default 0;
+alter table app_state add column if not exists award_all_balls_count integer not null default 1;
 alter table app_state add column if not exists scramble_word text not null default '';
 alter table app_state add column if not exists public_letter_mask text not null default '';
 alter table app_state add column if not exists public_known_letters text not null default '';

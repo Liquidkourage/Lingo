@@ -6576,7 +6576,7 @@
     </div>
   </div>
 
-  <script src="/show-features.js?v=14"></script>
+  <script src="/show-features.js?v=15"></script>
   <script src="/typeo-brand.js"></script>
   <script src="/event-code.js"></script>
   <script>
@@ -7224,7 +7224,8 @@
         return;
       }
       lastAwardAllBallsSeq = seq;
-      TypeoShow.triggerBallsplosion(els.ballsplosionOverlay, 16);
+      const ballsEach = Math.max(1, Math.min(5, Math.round(Number(state.awardAllBallsCount) || 1)));
+      TypeoShow.triggerBallsplosion(els.ballsplosionOverlay, 16, ballsEach);
       const players = Array.isArray(state.players) ? state.players : [];
       if (players.length) {
         patchPlayerBoardBalls(players, state.phase || "idle");
