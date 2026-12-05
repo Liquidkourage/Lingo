@@ -108,14 +108,14 @@
   const WILLO_GRAVITY = 1100 * WILLO_SCALE;
   const WILLO_BALL_W = 31 * WILLO_SCALE;
   const WILLO_BALL_H = 30 * WILLO_SCALE;
-  const HUG_W = 148;
+  const HUG_W = 146;
   const HUG_H = 175;
-  const HUG_FOOT_X = 69.5;
+  const HUG_FOOT_X = 68.9;
   const HUG_FOOT_Y = 172;
-  const HUG_MOUTH_X = 97.5;
-  const HUG_MOUTH_Y = 39.3;
-  const HUG_PAW_X = 132;
-  const HUG_PAW_Y = 56;
+  const HUG_MOUTH_X = 101.3;
+  const HUG_MOUTH_Y = 22.6;
+  const HUG_PAW_X = 112;
+  const HUG_PAW_Y = 53;
   const HUG_HOLD_STEPS = 6;
   const HUG_OPEN_STEPS = 10;
   const TWEEN_RISE_STEPS = 14;
@@ -127,7 +127,7 @@
     walk: "/assets/willo/walk-loop-atlas.png?v=1",
     ball: "/assets/willo/golden-ball.png?v=1",
     hugHold: "/assets/willo/doggo-hug-hold.png?v=2",
-    hugOpen: "/assets/willo/doggo-hug-open.png?v=2",
+    hugOpen: "/assets/willo/doggo-hug-open.png?v=3",
   };
   const DOG_DRAW_W = Math.round(WILLO_W);
   const DOG_DRAW_H = Math.round(WILLO_H);
