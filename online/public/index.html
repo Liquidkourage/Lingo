@@ -1704,7 +1704,8 @@
     }
 
     .play-stage[data-phase="results"] .result-area,
-    .play-stage[data-phase="ended"] .result-area {
+    .play-stage[data-phase="ended"] .result-area,
+    .play-stage[data-phase="guessing"][data-guess-locked="true"] .result-area {
       display: block;
     }
 
@@ -4565,7 +4566,21 @@
       return stakes[Math.min(index, stakes.length - 1)];
     }
 
-    function officialHistoryIndex(history, viewer, phase) {
+    function officialHistoryIndex(history, viewer, phase, state) {
+      const windowSeq = Number(state?.guessWindowSeq || 0);
+      if (phase === 'guessing') {
+        if (!windowSeq) return -1;
+        let match = -1;
+        history.forEach((entry, index) => {
+          if (Number(entry.guessWindowSeq || 0) === windowSeq
+            && entry.guess
+            && entry.status !== 'missed') {
+            match = index;
+          }
+        });
+        return match;
+      }
+
       let lastIndex = -1;
       history.forEach((entry, index) => {
         if (entry.isOfficial) lastIndex = index;
@@ -4604,7 +4619,7 @@
       els.playRound.hidden = false;
 
       const history = Array.isArray(viewer.guessHistory) ? viewer.guessHistory : [];
-      const officialIndex = officialHistoryIndex(history, viewer, phase);
+      const officialIndex = officialHistoryIndex(history, viewer, phase, state);
       const rows = [];
       let guessIndex = 0;
 
@@ -4635,7 +4650,7 @@
         rows.push(makeHistoryRow(guess.split(''), marks, {
           isOfficial,
           ballStake,
-          note: isInvalid ? 'Not a word' : '',
+          note: isInvalid ? 'Not a word' : (pattern === '!!!!!' ? 'Solved' : ''),
           itemClass: isInvalid ? 'is-invalid' : '',
         }));
       });
@@ -4653,9 +4668,9 @@
       });
     }
 
-    function officialHistoryEntry(viewer, phase) {
+    function officialHistoryEntry(viewer, phase, state) {
       const history = Array.isArray(viewer.guessHistory) ? viewer.guessHistory : [];
-      const officialIndex = officialHistoryIndex(history, viewer, phase);
+      const officialIndex = officialHistoryIndex(history, viewer, phase, state);
       if (officialIndex >= 0) return history[officialIndex];
       return {
         guess: viewer.roundGuess,
@@ -4686,15 +4701,40 @@
       els.resultTiles.replaceChildren();
       els.outcomeEmpty.classList.remove('is-visible');
       els.resultFeedback.classList.remove('is-visible', 'is-pending');
+      els.resultFeedbackLabel.textContent = 'Your result';
       els.resultFeedbackValue.textContent = '';
       els.resultFeedbackValue.className = 'result-feedback-value';
+      if (els.playOutcome) {
+        els.playOutcome.setAttribute('aria-label', 'Your official guess this round');
+      }
 
       if (!live || !viewer || !isViewerJoined(state)) {
         return;
       }
 
       const showResults = phase === 'results' || phase === 'ended';
-      const official = officialHistoryEntry(viewer, phase);
+      const solvedNow = phase === 'guessing' && Boolean(viewer.isSolved);
+      if (solvedNow) {
+        const history = Array.isArray(viewer.guessHistory) ? viewer.guessHistory : [];
+        const solved = [...history].reverse().find((entry) => (
+          String(entry?.guess || '').length === 5
+          && (entry.pattern === '!!!!!' || entry.resultLabel === 'Perfect solve!')
+        ));
+        els.resultFeedbackLabel.textContent = solved ? 'Your word' : 'You solved it';
+        els.resultFeedback.classList.add('is-visible');
+        if (els.playOutcome) {
+          els.playOutcome.setAttribute('aria-label', 'You already solved this word');
+        }
+        if (solved) {
+          appendResultTiles(solved.guess, solved.pattern || '!!!!!');
+          els.resultTiles.classList.add('is-visible');
+        }
+        els.resultFeedbackValue.textContent = 'Perfect solve!';
+        els.resultFeedbackValue.classList.add('is-visible', 'is-solved');
+        return;
+      }
+
+      const official = officialHistoryEntry(viewer, phase, state);
       const guess = String(official.guess || viewer.roundGuess || '').toUpperCase();
       const pattern = String(official.pattern || viewer.resultPattern || '');
       const resultLabel = String(official.resultLabel || viewer.resultLabel || '');
@@ -4955,11 +4995,7 @@
       if (phase === 'guessing') {
         const letter = String(state?.publicFirstLetter || '').charAt(0).toUpperCase();
         if (state?.viewer?.isSolved) {
-          if (letter) {
-            els.promptLine.innerHTML = `Starts with <span class="hint-letter">${letter}</span>`;
-            return;
-          }
-          els.promptLine.textContent = 'Waiting for results';
+          els.promptLine.textContent = 'You solved it';
           return;
         }
         if (letter) {
@@ -5106,7 +5142,7 @@
           }
         });
         if (phase === 'results' || phase === 'ended') {
-          const official = officialHistoryEntry(viewer, phase);
+          const official = officialHistoryEntry(viewer, phase, state);
           const guess = String(official.guess || viewer.roundGuess || '').toUpperCase();
           const pattern = String(official.pattern || viewer.resultPattern || '');
           if (guess.length === 5 && pattern.length === 5) {
