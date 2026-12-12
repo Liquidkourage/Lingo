@@ -2190,7 +2190,7 @@
         <summary>How to play</summary>
         Join with a name, then wait for the host to start. Type a five-letter guess each round.
         Colors and symbols show how close you are: ▪ correct spot, ○ right letter wrong spot, ✕ not in the word.
-        Earn balls for correct solves. Call a shot if you already have the word. Anyone can doubt you for 1 ball. During bingo, your card marks itself — tap BINGO! when you have a line.
+        Earn balls for correct solves. Call a shot if you already have the word. One player can bet 1 ball, before anyone has solved. You need a ball to call or to bet. During bingo, your card marks itself — tap BINGO! when you have a line.
         <p class="rules-full-link"><a href="/rules">Read the full rules</a></p>
       </details>
 
@@ -2816,21 +2816,23 @@
         const name = document.createElement('p');
         name.className = 'shot-poster-name';
         name.textContent = call.callerName || '';
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'secondary shot-poster-doubt';
-        button.textContent = call.doubted ? 'Doubted' : 'Doubt';
-        button.disabled = Boolean(call.doubted) || IS_DEMO;
-        button.addEventListener('click', () => {
-          postShotCall('/api/public/shot-call/doubt', { shotCallId: call.id }).catch((error) => {
-            setMessage(error.message || 'Could not doubt that shot.', 'error');
-          });
-        });
         poster.appendChild(kicker);
         poster.appendChild(name);
-        const stakes = Math.max(0, Math.min(12, Number(call.doubts) || 0));
+        const stakes = Math.max(0, Math.min(1, Number(call.doubts) || 0));
         if (stakes) poster.appendChild(shotBallRow(stakes));
-        poster.appendChild(button);
+        if (call.doubted || call.canBet) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'secondary shot-poster-doubt';
+          button.textContent = call.doubted ? 'Your bet' : 'Bet';
+          button.disabled = Boolean(call.doubted) || !call.canBet || IS_DEMO;
+          button.addEventListener('click', () => {
+            postShotCall('/api/public/shot-call/doubt', { shotCallId: call.id }).catch((error) => {
+              setMessage(error.message || 'Could not bet on that shot.', 'error');
+            });
+          });
+          poster.appendChild(button);
+        }
         list.appendChild(poster);
       });
       if (note) note.hidden = true;
@@ -2854,7 +2856,7 @@
           word.textContent = String(myCall.word || '').toUpperCase();
           mine.appendChild(kicker);
           mine.appendChild(word);
-          const stakes = Math.max(0, Math.min(12, Number(myCall.doubts) || 0));
+          const stakes = Math.max(0, Math.min(1, Number(myCall.doubts) || 0));
           if (stakes) mine.appendChild(shotBallRow(stakes));
         } else {
           mine.hidden = true;
