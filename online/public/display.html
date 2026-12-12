@@ -6761,7 +6761,7 @@
     </div>
   </div>
 
-  <script src="/show-features.js?v=26"></script>
+  <script src="/show-features.js?v=27"></script>
   <script src="/typeo-brand.js"></script>
   <script src="/event-code.js"></script>
   <script>
@@ -9447,6 +9447,7 @@
       ensurePhoneChrome(card);
       const body = liveCardBody(card);
       card.dataset.playerKey = playerBoardPlayerKey(player);
+      card.dataset.cipherKey = playerLobbyKey(player);
       card.dataset.status = phase === "guessing"
         ? (player.status || "waiting")
         : (player.isWinner ? "winner" : (player.status || "waiting"));
@@ -9636,7 +9637,7 @@
 
       if (card.dataset.phone === "true" && phase === "idle") {
         const row = ensurePhoneCipher(body);
-        syncPhoneCipherLocks(row, player.lobbyCipher);
+        syncPhoneCipherLocks(row, player.lobbyCipher, playerLobbyKey(player));
         startPhoneCipherCycle();
       } else {
         body.querySelector(".phone-cipher")?.remove();
@@ -9673,38 +9674,43 @@
       return raw.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 5);
     }
 
-    function syncPhoneCipherLocks(row, locked) {
+    function syncPhoneCipherLocks(row, locked, cipherKey) {
       const letters = String(locked || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 5);
+      const now = window.TypeoShow ? TypeoShow.syncedNowMs() : Date.now();
       [...row.children].forEach((cell, index) => {
         if (index < letters.length) {
           cell.textContent = letters[index];
           cell.classList.add("is-frozen");
         } else {
           cell.classList.remove("is-frozen");
+          if (cipherKey && window.TypeoShow) {
+            cell.textContent = TypeoShow.lobbyCipherGlyph(cipherKey, index, now);
+          }
         }
       });
     }
 
     function tickPhoneCiphers() {
-      const cells = document.querySelectorAll('.stage[data-phase="idle"] .phone-cipher-cell');
-      if (!cells.length) {
+      const cards = document.querySelectorAll('.stage[data-phase="idle"] .player-card[data-cipher-key]');
+      if (!cards.length) {
         stopPhoneCipherCycle();
         return;
       }
-      cells.forEach((cell) => {
-        if (cell.classList.contains("is-frozen")) return;
-        if (Math.random() < 0.62) {
-          cell.textContent = cipherGlyph();
-        }
+      const now = window.TypeoShow ? TypeoShow.syncedNowMs() : Date.now();
+      cards.forEach((card) => {
+        const key = card.dataset.cipherKey;
+        card.querySelectorAll(".phone-cipher-cell").forEach((cell, index) => {
+          if (cell.classList.contains("is-frozen")) return;
+          if (window.TypeoShow) {
+            cell.textContent = TypeoShow.lobbyCipherGlyph(key, index, now);
+          }
+        });
       });
     }
 
     function startPhoneCipherCycle() {
       if (phoneCipherTimer) return;
-      const reduced = typeof window.matchMedia === "function"
-        && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (reduced) return;
-      phoneCipherTimer = window.setInterval(tickPhoneCiphers, 90);
+      phoneCipherTimer = window.setInterval(tickPhoneCiphers, 50);
     }
 
     function stopPhoneCipherCycle() {

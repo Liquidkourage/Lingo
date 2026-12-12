@@ -2523,7 +2523,7 @@
 
   <script src="/bingo-shared.js"></script>
   <script src="/bingo-player.js"></script>
-  <script src="/show-features.js?v=26"></script>
+  <script src="/show-features.js?v=27"></script>
   <script src="/typeo-brand.js"></script>
   <script src="/event-code.js"></script>
   <script>
@@ -4806,7 +4806,20 @@
       els.resultFeedbackValue.classList.add('is-visible');
     }
 
-    function lobbyToyLetter() {
+    function lobbyToyPlayerKey(state = currentState) {
+      const id = state?.viewer?.id;
+      if (id != null && id !== '') return String(id);
+      return String(state?.viewer?.displayName || 'player').trim().toLowerCase() || 'player';
+    }
+
+    function lobbyToyNow() {
+      return window.TypeoShow ? TypeoShow.syncedNowMs() : Date.now();
+    }
+
+    function lobbyToyGlyph(index, nowMs = lobbyToyNow()) {
+      if (window.TypeoShow && typeof TypeoShow.lobbyCipherGlyph === 'function') {
+        return TypeoShow.lobbyCipherGlyph(lobbyToyPlayerKey(), index, nowMs);
+      }
       return LOBBY_TOY_LETTERS[Math.floor(Math.random() * LOBBY_TOY_LETTERS.length)];
     }
 
@@ -4821,21 +4834,22 @@
     }
 
     function tickLobbyToy() {
-      const cells = [...els.lobbyToyCells.children].filter((cell) => !cell.classList.contains('is-frozen'));
-      if (!cells.length) {
+      const locked = lobbyToyLocked();
+      const cells = [...els.lobbyToyCells.children];
+      if (locked.length >= cells.length) {
         stopLobbyToy();
         return;
       }
-      cells.forEach((cell) => {
-        if (Math.random() < 0.62) cell.textContent = lobbyToyLetter();
+      const now = lobbyToyNow();
+      cells.forEach((cell, index) => {
+        if (index < locked.length || cell.classList.contains('is-frozen')) return;
+        cell.textContent = lobbyToyGlyph(index, now);
       });
     }
 
     function startLobbyToy() {
       if (lobbyToyTimer) return;
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (reduced) return;
-      lobbyToyTimer = window.setInterval(tickLobbyToy, 90);
+      lobbyToyTimer = window.setInterval(tickLobbyToy, 50);
     }
 
     function renderLobbyToy(state) {
@@ -4845,14 +4859,13 @@
         return;
       }
       const locked = lobbyToyLocked(state);
+      const now = lobbyToyNow();
       [...els.lobbyToyCells.children].forEach((cell, index) => {
         if (index < locked.length) {
           cell.textContent = locked[index];
           cell.classList.add('is-frozen');
-        } else if (!cell.textContent || cell.classList.contains('is-frozen')) {
-          cell.textContent = lobbyToyLetter();
-          cell.classList.remove('is-frozen');
         } else {
+          cell.textContent = lobbyToyGlyph(index, now);
           cell.classList.remove('is-frozen');
         }
       });
@@ -4866,7 +4879,9 @@
     async function postLobbyToy(action) {
       const cells = [...els.lobbyToyCells.children];
       const lockedNow = lobbyToyLocked(currentState);
-      const showing = cells[lockedNow.length]?.textContent || lobbyToyLetter();
+      const now = lobbyToyNow();
+      const showing = lobbyToyGlyph(lockedNow.length, now);
+      if (cells[lockedNow.length]) cells[lockedNow.length].textContent = showing;
       if (LOBBY_TOY_PREVIEW) {
         if (action === 'reset') currentState.viewer.lobbyCipher = '';
         else if (lockedNow.length < 5) currentState.viewer.lobbyCipher = lockedNow + showing;

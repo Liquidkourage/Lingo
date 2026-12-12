@@ -1106,6 +1106,24 @@
     return Date.now() + clockOffsetMs;
   }
 
+  // Join-screen cipher tiles. The phone and the venue board both derive the
+  // spinning letter from the player and the shared clock, so the tiles match
+  // while they are still moving.
+  const LOBBY_CIPHER_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const LOBBY_CIPHER_SLOT_MS = 200;
+
+  function lobbyCipherGlyph(playerKey, cellIndex, nowMs) {
+    const now = Number(nowMs);
+    const slot = Math.floor((Number.isFinite(now) ? now : Date.now()) / LOBBY_CIPHER_SLOT_MS);
+    const key = `${playerKey}|${Number(cellIndex) || 0}|${slot}`;
+    let hash = 2166136261;
+    for (let index = 0; index < key.length; index += 1) {
+      hash ^= key.charCodeAt(index);
+      hash = Math.imul(hash, 16777619);
+    }
+    return LOBBY_CIPHER_ALPHABET[(hash >>> 0) % LOBBY_CIPHER_ALPHABET.length];
+  }
+
   function phaseEndsAtMs(state) {
     if (!state) return null;
     const endsMs = Date.parse(state.phaseEndsAtIso || "");
@@ -1207,6 +1225,7 @@
     uiFlashEffectsEnabled,
     noteServerTime,
     syncedNowMs,
+    lobbyCipherGlyph,
     phaseEndsAtMs,
     graceSecondsFromState,
     secondsRemainingUntilDeadline,
