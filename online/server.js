@@ -2402,6 +2402,7 @@ function buildCorrectGuessWinners(players) {
   return (Array.isArray(players) ? players : [])
     .filter((player) => player.isWinner && player.resultPattern === "!!!!!")
     .map((player) => ({
+      id: player.id,
       displayName: player.displayName,
     }));
 }

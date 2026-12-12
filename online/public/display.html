@@ -2785,7 +2785,7 @@
       z-index: 58;
       display: grid;
       place-items: center;
-      background: rgba(0, 8, 18, 0.72);
+      background: rgba(0, 6, 14, 0.84);
       backdrop-filter: blur(5px);
       pointer-events: none;
       animation: champion-fanfare-in 0.45s ease both;
@@ -2796,48 +2796,72 @@
     }
 
     .solve-fanfare-inner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 22px;
+      width: min(1760px, 94%);
+      max-width: 94%;
+      padding: 12px 12px 8px;
+      border: 0;
+      background: transparent;
+      box-shadow: none;
       text-align: center;
-      padding: 1em 1.5em;
-      border-radius: 0.45em;
-      border: 2px solid rgba(0, 255, 85, 0.75);
-      background: linear-gradient(180deg, rgba(0, 48, 24, 0.94) 0%, rgba(0, 12, 8, 0.98) 100%);
-      box-shadow:
-        0 0 48px rgba(0, 255, 85, 0.4),
-        0 0 72px rgba(0, 212, 255, 0.2);
-      animation: monarch-crown-pop 1s cubic-bezier(0.22, 1.25, 0.36, 1) both;
-      max-width: 88%;
+      animation: none;
     }
 
     .solve-fanfare-kicker {
-      margin: 0 0 0.35em;
-      font-size: 0.72em;
+      margin: 0;
+      font-size: 42px;
       font-weight: 800;
-      letter-spacing: 0.14em;
+      letter-spacing: 0.22em;
       text-transform: uppercase;
-      color: rgba(180, 255, 210, 0.95);
+      color: #d8ffe8;
+      text-shadow: 0 2px 0 #000, 0 0 28px rgba(80, 255, 150, 0.65);
     }
 
     .solve-fanfare-names {
-      margin: 0;
-      padding: 0;
-      list-style: none;
       display: flex;
       flex-wrap: wrap;
-      gap: 0.35em 0.55em;
+      align-items: flex-end;
       justify-content: center;
+      gap: 28px 18px;
+      width: 100%;
+      margin: 0;
+      padding: 36px 8px 8px;
+      list-style: none;
+      overflow: visible;
     }
 
     .solve-fanfare-names li {
-      font-size: clamp(1.4em, 5cqw, 2.8em);
-      font-weight: 900;
-      line-height: 1.1;
-      color: var(--show-green);
-      text-shadow: 0 2px 0 #000, 0 0 24px rgba(0, 255, 85, 0.75);
+      display: flex;
+      justify-content: center;
+      margin: 0;
+      padding: 0;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: normal;
+      color: inherit;
+      text-shadow: none;
+    }
+
+    .stage[data-phase="results"] .solve-fanfare .player-card[data-phone="true"],
+    .stage[data-phase="ended"] .solve-fanfare .player-card[data-phone="true"],
+    .stage[data-phase="guessing"] .solve-fanfare .player-card[data-phone="true"],
+    .stage[data-phase="idle"] .solve-fanfare .player-card[data-phone="true"] {
+      width: var(--fanfare-phone-w, 180px) !important;
+      height: calc(var(--fanfare-phone-w, 180px) / 0.56) !important;
+      min-width: 0 !important;
+      max-width: none !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      flex: none !important;
+      aspect-ratio: 0.56;
     }
 
     .solve-fanfare-note {
-      margin: 0.4em 0 0;
-      font-size: 1.15em;
+      margin: 0;
+      font-size: 28px;
       font-weight: 900;
       letter-spacing: 0.16em;
       text-transform: uppercase;
@@ -2845,27 +2869,11 @@
       text-shadow: 0 2px 0 #000, 0 0 18px rgba(255, 204, 0, 0.75);
     }
 
-    .solve-fanfare[data-tone="blind"] .solve-fanfare-inner {
-      min-width: 720px;
-      padding: 48px 64px 52px;
-      border-color: rgba(255, 214, 74, 0.95);
-      background: linear-gradient(180deg, rgba(62, 36, 0, 0.96) 0%, rgba(16, 8, 0, 0.98) 100%);
-      box-shadow:
-        0 0 56px rgba(255, 196, 0, 0.55),
-        0 0 90px rgba(255, 70, 40, 0.28);
-    }
-
     .solve-fanfare[data-tone="blind"] .solve-fanfare-kicker {
-      margin-bottom: 18px;
-      font-size: 36px;
+      font-size: 48px;
       letter-spacing: 0.28em;
       color: #ffe14a;
-    }
-
-    .solve-fanfare[data-tone="blind"] .solve-fanfare-names li {
-      font-size: 92px;
-      color: #fff;
-      text-shadow: 0 3px 0 #000, 0 0 28px rgba(255, 204, 0, 0.9);
+      text-shadow: 0 2px 0 #000, 0 0 28px rgba(255, 196, 40, 0.75);
     }
 
     .solve-fanfare[data-tone="blind"] .solve-fanfare-note {
@@ -10078,14 +10086,6 @@
       }
     }
 
-    function formatFanfareNameList(names) {
-      const list = names.map((name) => String(name || "").trim()).filter(Boolean);
-      if (!list.length) return "";
-      if (list.length === 1) return list[0];
-      if (list.length === 2) return `${list[0]} and ${list[1]}`;
-      return `${list.slice(0, -1).join(", ")}, and ${list[list.length - 1]}`;
-    }
-
     function phaseCalloutCopy(phase, previousPhase, state) {
       if (phase === "guessing") {
         if (previousPhase === "results") {
@@ -10139,8 +10139,47 @@
       }, 2600);
     }
 
-    function paintSolveFanfare(names, blindBalls) {
+    function fanfarePhoneWidth(count) {
+      if (count <= 1) return 240;
+      if (count <= 3) return 200;
+      if (count <= 6) return 156;
+      if (count <= 10) return 128;
+      return 108;
+    }
+
+    function fanfareCardPlayer(winner, roster) {
+      const name = typeof winner === "string" ? winner : String(winner?.displayName || "");
+      const id = winner && typeof winner === "object" ? winner.id : null;
+      const match = (Array.isArray(roster) ? roster : []).find((player) => (
+        (id != null && id !== "" && String(player.id) === String(id))
+        || String(player.displayName || "").trim().toLowerCase() === name.trim().toLowerCase()
+      ));
+      const base = match || {
+        id: id || name || "player",
+        displayName: name || "Player",
+        balls: 0,
+        isChampion: false,
+      };
+      return {
+        ...base,
+        displayName: base.displayName || name || "Player",
+        isWinner: true,
+        status: "solved",
+        statusText: "Congratulations!",
+        cardTone: "solved",
+        solvedCurrentWord: true,
+        hasSubmitted: true,
+        resultPattern: "!!!!!",
+        guessIsLegal: true,
+      };
+    }
+
+    function paintSolveFanfare(winners, blindBalls, state) {
       const blind = Math.max(0, Math.round(Number(blindBalls) || 0));
+      const roster = Array.isArray(state?.players) ? state.players : [];
+      const players = (Array.isArray(winners) ? winners : [])
+        .map((winner) => fanfareCardPlayer(winner, roster))
+        .filter((player) => String(player.displayName || "").trim());
       els.solveFanfare.dataset.tone = blind ? "blind" : "solve";
       if (els.solveFanfareKicker) {
         els.solveFanfareKicker.textContent = blind ? "Blind solve" : "Correct guess!";
@@ -10150,16 +10189,40 @@
         els.solveFanfareNote.textContent = blind ? `${blind} balls` : "";
       }
       els.solveFanfareNames.replaceChildren();
-      const item = document.createElement("li");
-      item.textContent = formatFanfareNameList(names);
-      els.solveFanfareNames.appendChild(item);
+      els.solveFanfareNames.dataset.count = String(players.length);
+      els.solveFanfareNames.style.setProperty("--fanfare-phone-w", `${fanfarePhoneWidth(players.length)}px`);
+      const fanfareState = state || { phase: "results", answerRevealed: false };
+      players.forEach((player, index) => {
+        const item = document.createElement("li");
+        const card = document.createElement("article");
+        card.className = "player-card";
+        applyPlayerCardContent(card, player, index, "results", fanfareState, {});
+        item.appendChild(card);
+        els.solveFanfareNames.appendChild(item);
+      });
       els.solveFanfare.hidden = false;
+      window.requestAnimationFrame(() => {
+        els.solveFanfareNames.querySelectorAll(".player-name").forEach((nameEl) => {
+          fitLivePlayerName(nameEl);
+        });
+      });
     }
 
     function renderSolveFanfare(state, previousPhase) {
       const preview = new URLSearchParams(location.search).get("fanfare");
       if (preview === "blind" || preview === "solve") {
-        paintSolveFanfare(["Jordan"], preview === "blind" ? 6 : 0);
+        const roster = Array.isArray(currentState?.players) ? currentState.players : [];
+        const wanted = preview === "blind" ? ["Jordan"] : ["Jeewee", "BrokenBuzzer", "Jordan"];
+        const picked = wanted
+          .map((name) => roster.find((player) => (
+            String(player.displayName || "").trim().toLowerCase() === name.toLowerCase()
+          )))
+          .filter(Boolean);
+        paintSolveFanfare(
+          picked.length ? picked : [{ displayName: "Jordan" }],
+          preview === "blind" ? 6 : 0,
+          currentState,
+        );
         return;
       }
       const phase = state.phase || "idle";
@@ -10173,7 +10236,7 @@
       }
       lastRevealFanfareKey = key;
       const blindBalls = Math.max(0, Math.round(Number(state.blindSolveBalls) || 0));
-      paintSolveFanfare(winners.map((winner) => winner.displayName), blindBalls);
+      paintSolveFanfare(winners, blindBalls, state);
       if (solveFanfareTimer) {
         window.clearTimeout(solveFanfareTimer);
       }
