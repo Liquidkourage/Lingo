@@ -5914,11 +5914,22 @@
       translate: none;
       width: auto;
       max-width: none;
+      flex-direction: row;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 0.28em;
     }
 
     .stage[data-phase="idle"] .player-card[data-phone="true"] .player-villain-badge svg {
       width: clamp(28px, 30cqh, 52px);
       height: clamp(28px, 30cqh, 52px);
+    }
+
+    .stage[data-phase="idle"] .player-card[data-phone="true"] .player-villain-badge .player-badge-title {
+      margin-top: 0;
+      font-size: clamp(8px, 7.5cqh, 13px);
+      letter-spacing: 0.14em;
+      line-height: 1;
     }
 
     .stage[data-phase="idle"] .player-card[data-phone="true"][data-lingo-villain="true"] {
