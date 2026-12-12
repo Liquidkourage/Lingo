@@ -21,35 +21,52 @@ assert.strictEqual(normalizeShotStake(9), 5);
 assert.strictEqual(normalizeShotStake("1"), 1);
 assert.strictEqual(normalizeShotStake("yes"), 0);
 assert.deepStrictEqual(buildShow("open", [
-  { callerName: "Jordan", doubts: 1 },
+  { callerName: "Jordan", doubts: 1, bettor: "Alex" },
   { callerName: "Sam", doubts: 0 },
 ]), {
-  tone: "call",
-  kicker: "Shot call",
-  name: "Jordan",
-  verdict: "",
-  chorus: ["Sam"],
-  balls: 1,
+  cards: [
+    {
+      id: "call:Jordan:bet",
+      tone: "call",
+      kicker: "Shot call",
+      name: "Jordan",
+      verdict: "",
+      bettor: "Alex",
+      balls: 1,
+    },
+    {
+      id: "call:Sam",
+      tone: "call",
+      kicker: "Shot call",
+      name: "Sam",
+      verdict: "",
+      bettor: "",
+      balls: 0,
+    },
+  ],
 });
 assert.strictEqual(buildShow("open", [
   { callerName: "Jordan", stake: 4 },
-]).balls, 4);
+]).cards[0].balls, 4);
 assert.strictEqual(buildShow("open", [
   { callerName: "Jordan", stake: 1, doubts: 0 },
-]).balls, 1);
+]).cards[0].balls, 1);
 assert.strictEqual(buildShow("open", [
   { callerName: "Jordan", stake: 0, doubts: 0 },
-]).balls, 0);
+]).cards[0].balls, 0);
+assert.strictEqual(buildShow("result", [
+  { callerName: "Sam", correct: false, paidCount: 1, bettor: "Alex" },
+  { callerName: "Jordan", correct: true, paidCount: 3, bettor: "Bea" },
+]).cards[1].name, "Jordan");
 assert.strictEqual(buildShow("result", [
   { callerName: "Sam", correct: false, paidCount: 1 },
-  { callerName: "Jordan", correct: true, paidCount: 3 },
-]).name, "Jordan");
-assert.strictEqual(buildShow("result", [
-  { callerName: "Sam", correct: false, paidCount: 1 },
-]).verdict, "Missed");
+]).cards[0].verdict, "Missed");
 assert.strictEqual(buildShow("result", [
   { callerName: "Jordan", correct: true, paidCount: 3 },
-]).balls, 3);
+]).cards[0].balls, 3);
+assert.strictEqual(buildShow("result", [
+  { callerName: "Sam", correct: false, paidCount: 1, bettor: "Alex" },
+]).cards[0].bettor, "Alex");
 assert.strictEqual(resultBanner([
   { callerName: "Jordan", correct: true, paidCount: 3 },
 ]), "Jordan had it. Won 3 balls.");

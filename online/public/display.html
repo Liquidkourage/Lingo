@@ -6265,12 +6265,6 @@
       box-shadow: 0 0 18px rgba(230, 184, 0, 0.85), inset 0 -8px 12px rgba(0, 0, 0, 0.25);
     }
 
-    .shot-show-ball.is-dare {
-      background: transparent;
-      border: 4px solid rgba(62, 200, 232, 0.9);
-      box-shadow: 0 0 18px rgba(62, 200, 232, 0.7);
-    }
-
     .shot-show-chorus {
       margin: 18px 0 0;
       font-size: 28px;
@@ -7127,13 +7121,11 @@
     }
 
     let shotShowTimer = 0;
-    let shotShowMoment = "";
     let shotShowOnScreen = false;
-
-    function shotShowMomentKey(show) {
-      const chorus = Array.isArray(show.chorus) ? show.chorus.filter(Boolean).join("|") : "";
-      return [show.tone || "call", show.name || "", show.verdict || "", chorus].join("~");
-    }
+    let shotShowPlayingId = "";
+    let shotShowCaughtUp = false;
+    const shotShowSeen = new Set();
+    let shotShowQueue = [];
 
     function hideShotShowOverlay() {
       shotShowOnScreen = false;
@@ -7146,8 +7138,40 @@
         window.clearTimeout(shotShowTimer);
         shotShowTimer = 0;
       }
-      shotShowMoment = "";
+      shotShowPlayingId = "";
+      shotShowQueue = [];
       hideShotShowOverlay();
+    }
+
+    function shotShowCardId(card) {
+      if (card && card.id != null && card.id !== "") return String(card.id);
+      return [card?.tone || "call", card?.name || "", card?.verdict || "", card?.bettor || ""].join("~");
+    }
+
+    function shotShowCards(show) {
+      if (!show) return [];
+      const list = Array.isArray(show.cards) ? show.cards : (show.name ? [show] : []);
+      return list
+        .filter((card) => card && String(card.name || "").trim())
+        .map((card) => ({ ...card, id: shotShowCardId(card) }));
+    }
+
+    function playNextShotShow() {
+      if (shotShowOnScreen) return;
+      const next = shotShowQueue.shift();
+      if (!next) return;
+      shotShowPlayingId = next.id;
+      shotShowSeen.add(next.id);
+      shotShowOnScreen = true;
+      paintShotShow(next);
+      if (shotShowTimer) window.clearTimeout(shotShowTimer);
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const ms = reduced ? 1400 : (next.verdict ? 2200 : 2600);
+      shotShowTimer = window.setTimeout(() => {
+        shotShowPlayingId = "";
+        hideShotShowOverlay();
+        playNextShotShow();
+      }, ms);
     }
 
     function paintShotShow(show) {
@@ -7169,12 +7193,7 @@
       }
       if (els.shotShowBalls) {
         els.shotShowBalls.replaceChildren();
-        const count = Math.max(0, Math.min(12, Number(show.balls) || 0));
-        if (tone === "call") {
-          const dare = document.createElement("span");
-          dare.className = "shot-show-ball is-dare";
-          els.shotShowBalls.appendChild(dare);
-        }
+        const count = Math.max(0, Math.min(5, Number(show.balls) || 0));
         for (let i = 0; i < count; i += 1) {
           const ball = document.createElement("span");
           ball.className = "shot-show-ball";
@@ -7182,8 +7201,8 @@
         }
       }
       if (els.shotShowChorus) {
-        const chorus = Array.isArray(show.chorus) ? show.chorus.filter(Boolean) : [];
-        els.shotShowChorus.textContent = chorus.length ? chorus.join("  ·  ") : "";
+        const bettor = String(show.bettor || "").trim();
+        els.shotShowChorus.textContent = bettor ? `${bettor} bet` : "";
       }
     }
 
@@ -7191,37 +7210,55 @@
       const preview = new URLSearchParams(location.search).get("shot");
       if (preview === "call" || preview === "hit" || preview === "miss" || preview === "long") {
         const fixture = preview === "hit"
-          ? { tone: "hit", kicker: "Shot call", name: "Jordan", verdict: "Had it", chorus: ["Sam"], balls: 2 }
+          ? { tone: "hit", kicker: "Shot call", name: "Jordan", verdict: "Had it", bettor: "Sam", balls: 2 }
           : preview === "miss"
-            ? { tone: "miss", kicker: "Shot call", name: "Sam", verdict: "Missed", chorus: [], balls: 1 }
+            ? { tone: "miss", kicker: "Shot call", name: "Sam", verdict: "Missed", bettor: "Jordan", balls: 1 }
             : preview === "long"
-              ? { tone: "call", kicker: "Shot call", name: "The Emperor's New Clone", verdict: "", chorus: [], balls: 1 }
-              : { tone: "call", kicker: "Shot call", name: "Jordan", verdict: "", chorus: ["Sam", "Alex"], balls: 3 };
-        state = Object.assign({}, state, { shotCallShow: fixture });
-        const pinned = state.shotCallShow;
-        if (pinned && pinned.name) paintShotShow(pinned);
+              ? { tone: "call", kicker: "Shot call", name: "The Emperor's New Clone", verdict: "", bettor: "", balls: 1 }
+              : { tone: "call", kicker: "Shot call", name: "Jordan", verdict: "", bettor: "Sam", balls: 1 };
+        if (fixture.name) paintShotShow(fixture);
         return;
       }
-      const show = state && state.shotCallShow;
       if (!els.shotShow) return;
-      if (!show || !show.name) {
-        clearShotShowHold();
-        return;
+      let showState = state;
+      if (preview === "queue") {
+        shotShowCaughtUp = true;
+        showState = Object.assign({}, state, {
+          shotCallShow: {
+            cards: [
+              { id: "call:1", tone: "call", kicker: "Shot call", name: "Jordan", verdict: "", bettor: "", balls: 1 },
+              { id: "call:2", tone: "call", kicker: "Shot call", name: "Sam", verdict: "", bettor: "Alex", balls: 1 },
+            ],
+          },
+        });
       }
-      const moment = shotShowMomentKey(show);
-      if (moment !== shotShowMoment) {
-        shotShowMoment = moment;
-        shotShowOnScreen = true;
+      const cards = shotShowCards(showState && showState.shotCallShow);
+      const live = new Set(cards.map((card) => card.id));
+      shotShowQueue = shotShowQueue.filter((card) => live.has(card.id));
+      if (shotShowPlayingId && !live.has(shotShowPlayingId)) {
         if (shotShowTimer) window.clearTimeout(shotShowTimer);
-        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const ms = reduced ? 1400 : (show.verdict ? 2200 : 2600);
-        shotShowTimer = window.setTimeout(hideShotShowOverlay, ms);
+        shotShowTimer = 0;
+        shotShowPlayingId = "";
+        hideShotShowOverlay();
       }
-      if (!shotShowOnScreen) {
+      if (!shotShowCaughtUp) {
+        if (!cards.length) {
+          if (!shotShowOnScreen) hideShotShowOverlay();
+          return;
+        }
+        shotShowCaughtUp = true;
+        cards.slice(0, -1).forEach((card) => shotShowSeen.add(card.id));
+      }
+      cards.forEach((card) => {
+        if (shotShowSeen.has(card.id) || shotShowPlayingId === card.id) return;
+        if (shotShowQueue.some((queued) => queued.id === card.id)) return;
+        shotShowQueue.push(card);
+      });
+      if (!shotShowOnScreen && !shotShowQueue.length) {
         hideShotShowOverlay();
         return;
       }
-      paintShotShow(show);
+      playNextShotShow();
     }
 
     function renderUniversalHud(state) {

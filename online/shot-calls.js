@@ -64,30 +64,41 @@ function debitBall(balls) {
   return signedBalls(balls) - 1;
 }
 
-function buildShow(kind, rows) {
-  const list = Array.isArray(rows) ? rows.filter((row) => row && (row.callerName || row.name)) : [];
-  if (!list.length) return null;
-  const nameOf = (row) => String(row.callerName || row.name || "").trim();
+function bettorName(row) {
+  return String(row?.bettor || row?.bettorName || "").trim();
+}
+
+function showCard(kind, row) {
+  const name = String(row.callerName || row.name || "").trim();
+  const bettor = bettorName(row);
+  const key = row.id != null && row.id !== "" ? row.id : name;
   if (kind === "open") {
     return {
+      id: bettor ? `call:${key}:bet` : `call:${key}`,
       tone: "call",
       kicker: "Shot call",
-      name: nameOf(list[0]),
+      name,
       verdict: "",
-      chorus: list.slice(1).map(nameOf).filter(Boolean),
-      balls: list.reduce((total, row) => total + offeredBalls(row), 0),
+      bettor,
+      balls: offeredBalls(row),
     };
   }
-  const hits = list.filter((row) => row.correct);
-  const hero = hits[0] || list[0];
+  const correct = Boolean(row.correct);
   return {
-    tone: hero.correct ? "hit" : "miss",
+    id: `result:${key}`,
+    tone: correct ? "hit" : "miss",
     kicker: "Shot call",
-    name: nameOf(hero),
-    verdict: hero.correct ? "Had it" : "Missed",
-    chorus: list.filter((row) => row !== hero).map(nameOf).filter(Boolean),
-    balls: hero.paidCount ? offeredBalls({ stake: hero.stake != null ? hero.stake : hero.paidCount }) : 0,
+    name,
+    verdict: correct ? "Had it" : "Missed",
+    bettor,
+    balls: row.paidCount ? offeredBalls({ stake: row.stake != null ? row.stake : row.paidCount }) : 0,
   };
+}
+
+function buildShow(kind, rows) {
+  const list = (Array.isArray(rows) ? rows : []).filter((row) => row && (row.callerName || row.name));
+  if (!list.length) return null;
+  return { cards: list.map((row) => showCard(kind, row)) };
 }
 
 function personalNote(mine, doubted) {
@@ -464,7 +475,12 @@ async function present(client, state, playerId) {
   if (phase === "guessing") {
     const open = await client.query(
       `select c.id, c.caller_player_id, c.caller_name, c.word, c.ball_stake,
-              (select count(*)::int from shot_call_doubts d where d.shot_call_id = c.id) as doubts
+              (select count(*)::int from shot_call_doubts d where d.shot_call_id = c.id) as doubts,
+              (select d.doubter_name
+                 from shot_call_doubts d
+                where d.shot_call_id = c.id
+                order by d.created_at, d.player_id
+                limit 1) as bettor_name
        from shot_calls c
        where c.session_id = $1
          and c.round_number = $2
@@ -497,6 +513,7 @@ async function present(client, state, playerId) {
           callerName: row.caller_name,
           stake,
           doubts: bets,
+          bettorName: String(row.bettor_name || "").trim(),
           doubted: doubted.has(Number(row.id)),
           canBet: !solved && stake >= 1 && bets === 0,
         };
@@ -509,14 +526,17 @@ async function present(client, state, playerId) {
         word: mineRow.word,
         stake: normalizeShotStake(mineRow.ball_stake),
         doubts: stakeBalls(mineRow.doubts),
+        bettorName: String(mineRow.bettor_name || "").trim(),
       } : null,
       note: "",
       canCall: !solved && !mineRow,
       canStake: false,
       show: buildShow("open", open.rows.map((row) => ({
+        id: Number(row.id),
         callerName: row.caller_name,
         stake: normalizeShotStake(row.ball_stake),
         doubts: Number(row.doubts) || 0,
+        bettor: String(row.bettor_name || "").trim(),
       }))),
     };
   }
@@ -524,7 +544,12 @@ async function present(client, state, playerId) {
   if (phase !== "results" && phase !== "ended") return empty;
   const settled = await client.query(
     `select c.id, c.caller_player_id, c.caller_name, c.correct, c.ball_stake,
-            (select count(*)::int from shot_call_doubts d where d.shot_call_id = c.id and d.paid) as paid
+            (select count(*)::int from shot_call_doubts d where d.shot_call_id = c.id and d.paid) as paid,
+            (select d.doubter_name
+               from shot_call_doubts d
+              where d.shot_call_id = c.id
+              order by d.created_at, d.player_id
+              limit 1) as bettor_name
      from shot_calls c
      where c.session_id = $1
        and c.round_number = $2
@@ -575,10 +600,12 @@ async function present(client, state, playerId) {
     note,
     canCall: false,
     show: buildShow("result", settled.rows.map((row) => ({
+      id: Number(row.id),
       callerName: row.caller_name,
       correct: Boolean(row.correct),
       stake: normalizeShotStake(row.ball_stake),
       paidCount: paidBalls(row),
+      bettor: String(row.bettor_name || "").trim(),
     }))),
   };
 }
