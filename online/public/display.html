@@ -7120,30 +7120,35 @@
       els.displayBroadcast.textContent = text;
     }
 
-    function renderShotCallBanner(state) {
-      const preview = new URLSearchParams(location.search).get("shot");
-      if (preview === "call" || preview === "hit" || preview === "miss" || preview === "long") {
-        const fixture = preview === "hit"
-          ? { tone: "hit", kicker: "Shot call", name: "Jordan", verdict: "Had it", chorus: ["Sam"], balls: 2 }
-          : preview === "miss"
-            ? { tone: "miss", kicker: "Shot call", name: "Sam", verdict: "Missed", chorus: [], balls: 1 }
-            : preview === "long"
-              ? { tone: "call", kicker: "Shot call", name: "The Emperor's New Clone", verdict: "", chorus: [], balls: 1 }
-              : { tone: "call", kicker: "Shot call", name: "Jordan", verdict: "", chorus: ["Sam", "Alex"], balls: 3 };
-        state = Object.assign({}, state, { shotCallShow: fixture });
+    let shotShowTimer = 0;
+    let shotShowMoment = "";
+    let shotShowOnScreen = false;
+
+    function shotShowMomentKey(show) {
+      const chorus = Array.isArray(show.chorus) ? show.chorus.filter(Boolean).join("|") : "";
+      return [show.tone || "call", show.name || "", show.verdict || "", chorus].join("~");
+    }
+
+    function hideShotShowOverlay() {
+      shotShowOnScreen = false;
+      if (els.shotShow) els.shotShow.hidden = true;
+      if (els.stage) delete els.stage.dataset.shotCall;
+    }
+
+    function clearShotShowHold() {
+      if (shotShowTimer) {
+        window.clearTimeout(shotShowTimer);
+        shotShowTimer = 0;
       }
-      const show = state && state.shotCallShow;
-      const stage = els.stage;
-      if (!els.shotShow) return;
-      if (!show || !show.name) {
-        els.shotShow.hidden = true;
-        if (stage) delete stage.dataset.shotCall;
-        return;
-      }
+      shotShowMoment = "";
+      hideShotShowOverlay();
+    }
+
+    function paintShotShow(show) {
       const tone = show.tone || "call";
       els.shotShow.hidden = false;
       els.shotShow.dataset.tone = tone;
-      if (stage) stage.dataset.shotCall = "live";
+      if (els.stage) els.stage.dataset.shotCall = "live";
       if (els.shotShowKicker) els.shotShowKicker.textContent = show.kicker || "Shot call";
       if (els.shotShowVerdict) {
         const verdict = String(show.verdict || "");
@@ -7174,6 +7179,43 @@
         const chorus = Array.isArray(show.chorus) ? show.chorus.filter(Boolean) : [];
         els.shotShowChorus.textContent = chorus.length ? chorus.join("  ·  ") : "";
       }
+    }
+
+    function renderShotCallBanner(state) {
+      const preview = new URLSearchParams(location.search).get("shot");
+      if (preview === "call" || preview === "hit" || preview === "miss" || preview === "long") {
+        const fixture = preview === "hit"
+          ? { tone: "hit", kicker: "Shot call", name: "Jordan", verdict: "Had it", chorus: ["Sam"], balls: 2 }
+          : preview === "miss"
+            ? { tone: "miss", kicker: "Shot call", name: "Sam", verdict: "Missed", chorus: [], balls: 1 }
+            : preview === "long"
+              ? { tone: "call", kicker: "Shot call", name: "The Emperor's New Clone", verdict: "", chorus: [], balls: 1 }
+              : { tone: "call", kicker: "Shot call", name: "Jordan", verdict: "", chorus: ["Sam", "Alex"], balls: 3 };
+        state = Object.assign({}, state, { shotCallShow: fixture });
+        const pinned = state.shotCallShow;
+        if (pinned && pinned.name) paintShotShow(pinned);
+        return;
+      }
+      const show = state && state.shotCallShow;
+      if (!els.shotShow) return;
+      if (!show || !show.name) {
+        clearShotShowHold();
+        return;
+      }
+      const moment = shotShowMomentKey(show);
+      if (moment !== shotShowMoment) {
+        shotShowMoment = moment;
+        shotShowOnScreen = true;
+        if (shotShowTimer) window.clearTimeout(shotShowTimer);
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const ms = reduced ? 1400 : (show.verdict ? 2200 : 2600);
+        shotShowTimer = window.setTimeout(hideShotShowOverlay, ms);
+      }
+      if (!shotShowOnScreen) {
+        hideShotShowOverlay();
+        return;
+      }
+      paintShotShow(show);
     }
 
     function renderUniversalHud(state) {
