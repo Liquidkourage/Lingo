@@ -2689,6 +2689,7 @@ function serializeState(row) {
     playerCardLayout: normalizedPlayerCardLayout(row.player_card_layout),
     awardAllBallsSeq: Number(row.award_all_balls_seq || 0),
     awardAllBallsCount: Math.max(1, Math.min(5, Math.round(Number(row.award_all_balls_count) || 1))),
+    shotCallBalls: shotCall.normalizeShotStake(row.shot_call_balls),
     scrambleWord: String(row.scramble_word || ""),
     championDisplayName: getEffectiveChampion(row),
     firstSolverPlayerId: row.first_solver_player_id ? Number(row.first_solver_player_id) : null,
@@ -2857,6 +2858,17 @@ async function updateState(patch, client = pool) {
       [Boolean(patch.reject_illegal_words), currentEventCode()],
     );
     updated = flagResult.rows[0] || updated;
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, "shot_call_balls")) {
+    const stakeResult = await client.query(
+      `update app_state
+       set shot_call_balls = $1,
+           updated_at = now()
+       where event_code = $2
+       returning *`,
+      [shotCall.normalizeShotStake(patch.shot_call_balls), currentEventCode()],
+    );
+    updated = stakeResult.rows[0] || updated;
   }
   if (Object.prototype.hasOwnProperty.call(patch, "current_word")) {
     const previousWord = normalizeWordInput(state.current_word);
@@ -4794,6 +4806,32 @@ async function handleAdminAction(action, body) {
         await client.query("commit");
         notifyLive();
         return serializeState(await getState());
+      } catch (error) {
+        await client.query("rollback");
+        throw error;
+      } finally {
+        client.release();
+      }
+    }
+    case "set-shot-call-balls": {
+      const balls = shotCall.normalizeShotStake(body.balls);
+      const client = await pool.connect();
+      try {
+        await client.query("begin");
+        const nextState = await updateState({ shot_call_balls: balls }, client);
+        await client.query(
+          `update shot_calls c
+           set ball_stake = $1
+           where c.session_id = $2
+             and c.settled_at is null
+             and not exists (
+               select 1 from shot_call_doubts d where d.shot_call_id = c.id
+             )`,
+          [balls, nextState.session_id],
+        );
+        await client.query("commit");
+        notifyLive();
+        return serializeState(nextState);
       } catch (error) {
         await client.query("rollback");
         throw error;

@@ -16,7 +16,8 @@ assert.strictEqual(debitBall(0), -1);
 assert.strictEqual(debitBall(-2), -3);
 assert.strictEqual(normalizeShotStake(1), 1);
 assert.strictEqual(normalizeShotStake(0), 0);
-assert.strictEqual(normalizeShotStake(2), 0);
+assert.strictEqual(normalizeShotStake(2), 2);
+assert.strictEqual(normalizeShotStake(9), 5);
 assert.strictEqual(normalizeShotStake("1"), 1);
 assert.strictEqual(normalizeShotStake("yes"), 0);
 assert.deepStrictEqual(buildShow("open", [
@@ -31,8 +32,8 @@ assert.deepStrictEqual(buildShow("open", [
   balls: 1,
 });
 assert.strictEqual(buildShow("open", [
-  { callerName: "Jordan", doubts: 4 },
-]).balls, 1);
+  { callerName: "Jordan", stake: 4 },
+]).balls, 4);
 assert.strictEqual(buildShow("open", [
   { callerName: "Jordan", stake: 1, doubts: 0 },
 ]).balls, 1);
@@ -48,7 +49,10 @@ assert.strictEqual(buildShow("result", [
 ]).verdict, "Missed");
 assert.strictEqual(buildShow("result", [
   { callerName: "Jordan", correct: true, paidCount: 3 },
-]).balls, 1);
+]).balls, 3);
+assert.strictEqual(resultBanner([
+  { callerName: "Jordan", correct: true, paidCount: 3 },
+]), "Jordan had it. Won 3 balls.");
 assert.strictEqual(personalNote(
   { correct: true, paidCount: 1 },
   [{ callerName: "Sam", correct: false, paid: true }],

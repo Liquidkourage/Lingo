@@ -1,10 +1,11 @@
 /**
  * Optional side bet during guessing, before anyone has solved.
- * A shot call can go up with no ball. The caller may put one ball on it.
- * One other player can match that ball, even if either of them is at zero.
- * The word stays secret. If there is a bet, the loser pays the winner that ball
- * and the loser's count can go negative.
+ * The host chooses how many balls a shot bet is worth, from none up to five.
+ * One other player can match that amount, even at zero balls.
+ * The word stays secret. The loser pays the winner, and can go negative.
  */
+
+const SHOT_CALL_BALLS_MAX = 5;
 
 const { isFiveLetterWord, isLegalWord, normalizeWordInput } = require("./words");
 const playerAccounts = require("./player-accounts");
@@ -18,31 +19,40 @@ function openBanner(names) {
   return `Shot calls: ${list[0]}, ${list[1]} +${list.length - 2}`;
 }
 
+function ballWords(count) {
+  const n = normalizeShotStake(count);
+  if (!n) return "";
+  return `${n} ball${n === 1 ? "" : "s"}`;
+}
+
 function resultBanner(results) {
   const rows = Array.isArray(results) ? results : [];
   if (!rows.length) return "";
   const parts = rows.slice(0, 3).map((row) => {
     const name = String(row.callerName || "").trim() || "A player";
-    const paid = Math.max(0, Number(row.paidCount) || 0) > 0;
+    const words = ballWords(row.paidCount);
     if (row.correct) {
-      return paid ? `${name} had it. Won 1 ball.` : `${name} had it.`;
+      return words ? `${name} had it. Won ${words}.` : `${name} had it.`;
     }
-    return paid ? `${name} missed. Paid 1 ball.` : `${name} missed.`;
+    return words ? `${name} missed. Paid ${words}.` : `${name} missed.`;
   });
   if (rows.length > 3) parts.push(`+${rows.length - 3}`);
   return parts.join(" ");
 }
 
 function stakeBalls(count) {
-  return Math.max(0, Math.min(1, Number(count) || 0));
+  return normalizeShotStake(count);
 }
 
 function normalizeShotStake(value) {
-  return Number(value) === 1 ? 1 : 0;
+  const n = Math.trunc(Number(value));
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(SHOT_CALL_BALLS_MAX, n);
 }
 
 function offeredBalls(row) {
-  return stakeBalls(Math.max(Number(row?.stake) || 0, Number(row?.doubts) || 0));
+  if (row && row.stake != null) return normalizeShotStake(row.stake);
+  return normalizeShotStake(row?.doubts);
 }
 
 function signedBalls(value) {
@@ -76,7 +86,7 @@ function buildShow(kind, rows) {
     name: nameOf(hero),
     verdict: hero.correct ? "Had it" : "Missed",
     chorus: list.filter((row) => row !== hero).map(nameOf).filter(Boolean),
-    balls: stakeBalls(hero.paidCount),
+    balls: hero.paidCount ? offeredBalls({ stake: hero.stake != null ? hero.stake : hero.paidCount }) : 0,
   };
 }
 
@@ -84,21 +94,23 @@ function personalNote(mine, doubted) {
   const parts = [];
   if (mine) {
     const paid = Math.max(0, Number(mine.paidCount) || 0);
+    const words = ballWords(mine.paidCount);
     if (mine.correct) {
-      parts.push(paid ? "You had it. You won 1 ball." : "You had it. Nobody bet.");
+      parts.push(words ? `You had it. You won ${words}.` : "You had it. Nobody bet.");
     } else {
-      parts.push(paid ? "You missed. You paid 1 ball." : "You missed. Nobody bet.");
+      parts.push(words ? `You missed. You paid ${words}.` : "You missed. Nobody bet.");
     }
   }
   const first = Array.isArray(doubted) ? doubted[0] : null;
   if (first) {
     const name = String(first.callerName || "them").trim();
-    if (!first.paid) {
+    const words = ballWords(first.paidCount != null ? first.paidCount : (first.paid ? 1 : 0));
+    if (!words) {
       parts.push(`You bet against ${name}. No ball moved.`);
     } else if (first.correct) {
-      parts.push(`You bet against ${name} and paid 1 ball.`);
+      parts.push(`You bet against ${name} and paid ${words}.`);
     } else {
-      parts.push(`You bet against ${name} and collected 1 ball.`);
+      parts.push(`You bet against ${name} and collected ${words}.`);
     }
     if (doubted.length > 1) parts.push(`+${doubted.length - 1}`);
   }
@@ -210,7 +222,7 @@ async function place(client, state, player, rawWord, rawStake) {
     [state.session_id, state.round_number, windowSeq, player.id],
   );
   if (existing.rowCount) throw new Error("You already called a shot this window.");
-  const stake = normalizeShotStake(rawStake);
+  const stake = normalizeShotStake(state.shot_call_balls);
   await lockCalledGuess(client, state, player, word);
   await client.query(
     `insert into shot_calls (
@@ -262,7 +274,7 @@ async function doubt(client, state, player, shotCallId) {
     [call.id, player.id],
   );
   if (already.rowCount) throw new Error("You already bet.");
-  if (normalizeShotStake(call.ball_stake) !== 1) {
+  if (normalizeShotStake(call.ball_stake) < 1) {
     throw new Error("That shot has no ball on it.");
   }
 
@@ -381,9 +393,10 @@ async function settle(client, state) {
       const doubter = seats.get(Number(row.player_id));
       const payer = correct ? doubter : caller;
       const payee = correct ? caller : doubter;
-      if (!payer || !payee) continue;
-      payer.balls = debitBall(payer.balls);
-      payee.balls = signedBalls(payee.balls) + 1;
+      const amount = normalizeShotStake(call.ball_stake);
+      if (!payer || !payee || amount < 1) continue;
+      payer.balls = signedBalls(payer.balls) - amount;
+      payee.balls = signedBalls(payee.balls) + amount;
       paid += 1;
       await client.query(
         `update shot_call_doubts set paid = true where shot_call_id = $1 and player_id = $2`,
@@ -485,7 +498,7 @@ async function present(client, state, playerId) {
           stake,
           doubts: bets,
           doubted: doubted.has(Number(row.id)),
-          canBet: !solved && stake === 1 && bets === 0,
+          canBet: !solved && stake >= 1 && bets === 0,
         };
       });
     return {
@@ -499,7 +512,7 @@ async function present(client, state, playerId) {
       } : null,
       note: "",
       canCall: !solved && !mineRow,
-      canStake: !solved && !mineRow,
+      canStake: false,
       show: buildShow("open", open.rows.map((row) => ({
         callerName: row.caller_name,
         stake: normalizeShotStake(row.ball_stake),
@@ -510,7 +523,7 @@ async function present(client, state, playerId) {
 
   if (phase !== "results" && phase !== "ended") return empty;
   const settled = await client.query(
-    `select c.id, c.caller_player_id, c.caller_name, c.correct,
+    `select c.id, c.caller_player_id, c.caller_name, c.correct, c.ball_stake,
             (select count(*)::int from shot_call_doubts d where d.shot_call_id = c.id and d.paid) as paid
      from shot_calls c
      where c.session_id = $1
@@ -521,16 +534,17 @@ async function present(client, state, playerId) {
     [state.session_id, round, windowSeq],
   );
   if (!settled.rowCount) return empty;
+  const paidBalls = (row) => (Number(row.paid) > 0 ? normalizeShotStake(row.ball_stake) : 0);
   const banner = resultBanner(settled.rows.map((row) => ({
     callerName: row.caller_name,
     correct: Boolean(row.correct),
-    paidCount: Number(row.paid) || 0,
+    paidCount: paidBalls(row),
   })));
   let note = "";
   if (viewerId) {
     const mine = settled.rows.find((row) => Number(row.caller_player_id) === viewerId);
     const doubtedRows = await client.query(
-      `select c.caller_name, c.correct, d.paid
+      `select c.caller_name, c.correct, c.ball_stake, d.paid
        from shot_call_doubts d
        join shot_calls c on c.id = d.shot_call_id
        where d.player_id = $1
@@ -544,12 +558,13 @@ async function present(client, state, playerId) {
     note = personalNote(
       mine ? {
         correct: Boolean(mine.correct),
-        paidCount: Number(mine.paid) || 0,
+        paidCount: paidBalls(mine),
       } : null,
       doubtedRows.rows.map((row) => ({
         callerName: row.caller_name,
         correct: Boolean(row.correct),
         paid: Boolean(row.paid),
+        paidCount: row.paid ? normalizeShotStake(row.ball_stake) : 0,
       })),
     );
   }
@@ -562,7 +577,8 @@ async function present(client, state, playerId) {
     show: buildShow("result", settled.rows.map((row) => ({
       callerName: row.caller_name,
       correct: Boolean(row.correct),
-      paidCount: Number(row.paid) || 0,
+      stake: normalizeShotStake(row.ball_stake),
+      paidCount: paidBalls(row),
     }))),
   };
 }
@@ -571,7 +587,9 @@ module.exports = {
   openBanner,
   resultBanner,
   buildShow,
+  SHOT_CALL_BALLS_MAX,
   stakeBalls,
+  ballWords,
   normalizeShotStake,
   offeredBalls,
   signedBalls,

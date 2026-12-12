@@ -414,7 +414,8 @@
       gap: 0.28rem;
     }
 
-    .communism-count-btn {
+    .communism-count-btn,
+    .shot-bet-btn {
       min-width: 36px;
       min-height: 36px;
       padding: 0 0.35rem;
@@ -426,7 +427,8 @@
       cursor: pointer;
     }
 
-    .communism-count-btn.is-selected {
+    .communism-count-btn.is-selected,
+    .shot-bet-btn.is-selected {
       background: #e0b84a;
       color: #1a1200;
       border-color: #ffe08a;
@@ -1827,6 +1829,17 @@
                 <button type="button" class="communism-count-btn" data-balls="3" aria-pressed="false">3</button>
                 <button type="button" class="communism-count-btn" data-balls="4" aria-pressed="false">4</button>
                 <button type="button" class="communism-count-btn" data-balls="5" aria-pressed="false">5</button>
+              </div>
+            </div>
+            <div class="communism-row">
+              <span class="communism-label">Shot bet</span>
+              <div class="communism-count" role="group" aria-label="Balls wagered on a shot call">
+                <button type="button" class="shot-bet-btn is-selected" data-shot-balls="0" aria-pressed="true">0</button>
+                <button type="button" class="shot-bet-btn" data-shot-balls="1" aria-pressed="false">1</button>
+                <button type="button" class="shot-bet-btn" data-shot-balls="2" aria-pressed="false">2</button>
+                <button type="button" class="shot-bet-btn" data-shot-balls="3" aria-pressed="false">3</button>
+                <button type="button" class="shot-bet-btn" data-shot-balls="4" aria-pressed="false">4</button>
+                <button type="button" class="shot-bet-btn" data-shot-balls="5" aria-pressed="false">5</button>
               </div>
             </div>
             <div class="flow-actions">
@@ -3435,6 +3448,12 @@
       lastHostPhase = phase;
 
       els.hostStage.dataset.phase = phase;
+      const shotBet = Math.max(0, Math.min(5, Number(state.shotCallBalls) || 0));
+      document.querySelectorAll('.shot-bet-btn').forEach((button) => {
+        const selected = Number(button.dataset.shotBalls) === shotBet;
+        button.classList.toggle('is-selected', selected);
+        button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      });
       syncHostTimerFromState(state);
       syncHostTimerDisplay(state);
       syncHostTimerAlerts(state);
@@ -4063,6 +4082,19 @@
           other.classList.toggle('is-selected', selected);
           other.setAttribute('aria-pressed', selected ? 'true' : 'false');
         });
+      });
+    });
+    document.querySelectorAll('.shot-bet-btn').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const balls = Math.max(0, Math.min(5, Number(button.dataset.shotBalls) || 0));
+        setStatus(els.actionStatus, '');
+        try {
+          const phrase = balls === 0 ? 'Shot bets are off.' : `Shot bets are ${balls} ball${balls === 1 ? '' : 's'}.`;
+          await runAction('set-shot-call-balls', { balls }, phrase);
+          setStatus(els.actionStatus, phrase, 'success');
+        } catch (error) {
+          setStatus(els.actionStatus, error.message || 'Could not set the shot bet.', 'error');
+        }
       });
     });
     els.awardAllBallsBtn.addEventListener('click', async () => {
