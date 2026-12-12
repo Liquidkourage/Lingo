@@ -128,6 +128,12 @@
   border: 1px solid rgba(255, 204, 0, 0.35);
 }
 
+.leaderboard-badge--villain {
+  color: #ff4d6a;
+  background: rgba(255, 40, 70, 0.14);
+  border: 1px solid rgba(255, 60, 90, 0.5);
+}
+
 .leaderboard-balls {
   color: #4db8ff;
 }

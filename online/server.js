@@ -77,6 +77,12 @@ const LINGO_AMBASSADOR_ALIASES = new Set(
     .map((alias) => alias.trim().toLowerCase())
     .filter(Boolean),
 );
+const LINGO_VILLAIN_ALIASES = new Set(
+  String(process.env.LINGO_VILLAIN || "brokenbuzzer,broken_buzzer,broken buzzer")
+    .split(",")
+    .map((alias) => alias.trim().toLowerCase())
+    .filter(Boolean),
+);
 const DEFAULT_PLAY_SITE_URL = "https://lingo.liquidkourage.com";
 
 if (!databaseUrl) {
@@ -432,6 +438,7 @@ function buildLeaderboardEntries(players) {
       balls: Number(player.balls || 0),
       isChampion: Boolean(player.isChampion),
       isAmbassador: isAmbassadorPlayer(player.displayName),
+      isVillain: isVillainPlayer(player.displayName),
       isSolved: Boolean(player.isSolved),
     }))
     .sort((left, right) => {
@@ -993,6 +1000,13 @@ function isAmbassadorPlayer(displayName) {
   if (!raw) return false;
   if (LINGO_AMBASSADOR_ALIASES.has(raw)) return true;
   return LINGO_AMBASSADOR_ALIASES.has(normalizePlayerKey(displayName));
+}
+
+function isVillainPlayer(displayName) {
+  const raw = String(displayName || "").trim().toLowerCase();
+  if (!raw) return false;
+  if (LINGO_VILLAIN_ALIASES.has(raw)) return true;
+  return LINGO_VILLAIN_ALIASES.has(normalizePlayerKey(displayName));
 }
 
 function uniqueStakesInOrder(stakes) {
@@ -1939,6 +1953,7 @@ async function performContinueRound(client, guessWindowSeconds) {
       state.guess_window_seconds,
     ),
     first_solver_player_id: null,
+    blind_solve_balls: 0,
     guess_window_seq: nextWindowSeq,
     round_ball_stakes: roundBallStakes,
     ...clearTimerPausePatch(),
@@ -2014,6 +2029,7 @@ async function maybeExpireAbandonedSession(state, client = pool, options = {}) {
     guess_window_opened_at: null,
     results_window_opened_at: null,
     first_solver_player_id: null,
+    blind_solve_balls: 0,
     timer_paused: false,
     timer_paused_remaining_seconds: null,
     round_ball_stakes: [],
@@ -2690,6 +2706,7 @@ function serializeState(row) {
     awardAllBallsSeq: Number(row.award_all_balls_seq || 0),
     awardAllBallsCount: Math.max(1, Math.min(5, Math.round(Number(row.award_all_balls_count) || 1))),
     shotCallBalls: shotCall.normalizeShotStake(row.shot_call_balls),
+    blindSolveBalls: Math.max(0, Math.round(Number(row.blind_solve_balls) || 0)),
     scrambleWord: String(row.scramble_word || ""),
     championDisplayName: getEffectiveChampion(row),
     firstSolverPlayerId: row.first_solver_player_id ? Number(row.first_solver_player_id) : null,
@@ -2858,6 +2875,18 @@ async function updateState(patch, client = pool) {
       [Boolean(patch.reject_illegal_words), currentEventCode()],
     );
     updated = flagResult.rows[0] || updated;
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, "blind_solve_balls")) {
+    const blindBalls = Math.max(0, Math.round(Number(patch.blind_solve_balls) || 0));
+    const blindResult = await client.query(
+      `update app_state
+       set blind_solve_balls = $1,
+           updated_at = now()
+       where event_code = $2
+       returning *`,
+      [blindBalls, currentEventCode()],
+    );
+    updated = blindResult.rows[0] || updated;
   }
   if (Object.prototype.hasOwnProperty.call(patch, "shot_call_balls")) {
     const stakeResult = await client.query(
@@ -3047,6 +3076,7 @@ async function applyRevealResultsScoring(state, client) {
     balls_remaining: Math.max(0, ballsRemaining),
     results_window_opened_at: windowOpenedAtIso(),
     first_solver_player_id: firstSolverId,
+    blind_solve_balls: someoneNewlySolved && stakeAtReveal === 6 * multiplier ? stakeAtReveal : 0,
     ...clearTimerPausePatch(),
     ...clearAllSubmittedGracePatch(),
   };
@@ -4362,6 +4392,7 @@ async function handleAdminAction(action, body) {
           guess_window_opened_at: null,
           results_window_opened_at: null,
           first_solver_player_id: null,
+    blind_solve_balls: 0,
           timer_paused: false,
           timer_paused_remaining_seconds: null,
           round_ball_stakes: [],
@@ -4472,6 +4503,7 @@ async function handleAdminAction(action, body) {
           ),
           guess_window_opened_at: windowOpenedAtIso(),
           first_solver_player_id: null,
+    blind_solve_balls: 0,
           ...clearTimerPausePatch(),
           ...clearAllSubmittedGracePatch(),
         };
@@ -4987,6 +5019,7 @@ async function handleAdminAction(action, body) {
           guess_window_opened_at: null,
           results_window_opened_at: null,
           first_solver_player_id: null,
+    blind_solve_balls: 0,
           round_ball_stakes: [],
           guess_window_seq: 0,
           all_players_submitted_at: null,
@@ -5024,6 +5057,7 @@ async function handleAdminAction(action, body) {
           guess_window_opened_at: null,
           results_window_opened_at: null,
           first_solver_player_id: null,
+    blind_solve_balls: 0,
           timer_paused: false,
           timer_paused_remaining_seconds: null,
           round_ball_stakes: [],
@@ -5119,6 +5153,7 @@ app.post("/api/admin/rehearsal/:command", requireAdmin, async (req, res) => {
               guess_window_opened_at: null,
               results_window_opened_at: null,
               first_solver_player_id: null,
+    blind_solve_balls: 0,
               ...clearTimerPausePatch(),
             }, client);
           }
@@ -5154,6 +5189,7 @@ app.post("/api/admin/rehearsal/:command", requireAdmin, async (req, res) => {
               ),
               guess_window_opened_at: windowOpenedAtIso(),
               first_solver_player_id: null,
+    blind_solve_balls: 0,
               ...clearTimerPausePatch(),
               ...clearAllSubmittedGracePatch(),
             }, client);

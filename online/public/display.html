@@ -12,7 +12,7 @@
   <link rel="preload" as="image" href="/assets/willo/walk-loop-atlas.png?v=1" />
   <link rel="preload" as="image" href="/assets/willo/golden-ball.png?v=1" />
   <link rel="stylesheet" href="/typeo-brand.css" />
-  <link rel="stylesheet" href="/show-features.css?v=12" />
+  <link rel="stylesheet" href="/show-features.css?v=13" />
   <style>
     * { box-sizing: border-box; }
 
@@ -2681,8 +2681,12 @@
     .stage[data-phase="guessing"] .player-ambassador-kicker,
     .stage[data-phase="results"] .player-ambassador-kicker,
     .stage[data-phase="ended"] .player-ambassador-kicker,
+    .stage[data-phase="guessing"] .player-villain-kicker,
+    .stage[data-phase="results"] .player-villain-kicker,
+    .stage[data-phase="ended"] .player-villain-kicker,
     .stage[data-phase="idle"] .player-champion-kicker,
-    .stage[data-phase="idle"] .player-ambassador-kicker {
+    .stage[data-phase="idle"] .player-ambassador-kicker,
+    .stage[data-phase="idle"] .player-villain-kicker {
       display: none;
     }
 
@@ -2829,6 +2833,44 @@
       line-height: 1.1;
       color: var(--show-green);
       text-shadow: 0 2px 0 #000, 0 0 24px rgba(0, 255, 85, 0.75);
+    }
+
+    .solve-fanfare-note {
+      margin: 0.4em 0 0;
+      font-size: 1.15em;
+      font-weight: 900;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #fff6c2;
+      text-shadow: 0 2px 0 #000, 0 0 18px rgba(255, 204, 0, 0.75);
+    }
+
+    .solve-fanfare[data-tone="blind"] .solve-fanfare-inner {
+      min-width: 720px;
+      padding: 48px 64px 52px;
+      border-color: rgba(255, 214, 74, 0.95);
+      background: linear-gradient(180deg, rgba(62, 36, 0, 0.96) 0%, rgba(16, 8, 0, 0.98) 100%);
+      box-shadow:
+        0 0 56px rgba(255, 196, 0, 0.55),
+        0 0 90px rgba(255, 70, 40, 0.28);
+    }
+
+    .solve-fanfare[data-tone="blind"] .solve-fanfare-kicker {
+      margin-bottom: 18px;
+      font-size: 36px;
+      letter-spacing: 0.28em;
+      color: #ffe14a;
+    }
+
+    .solve-fanfare[data-tone="blind"] .solve-fanfare-names li {
+      font-size: 92px;
+      color: #fff;
+      text-shadow: 0 3px 0 #000, 0 0 28px rgba(255, 204, 0, 0.9);
+    }
+
+    .solve-fanfare[data-tone="blind"] .solve-fanfare-note {
+      margin-top: 16px;
+      font-size: 32px;
     }
 
     .bingo-display {
@@ -5752,8 +5794,92 @@
 
     .stage[data-phase="guessing"] .player-card[data-phone="true"][data-lingo-ambassador="true"] .phone-screen,
     .stage[data-phase="results"] .player-card[data-phone="true"][data-lingo-ambassador="true"] .phone-screen,
-    .stage[data-phase="ended"] .player-card[data-phone="true"][data-lingo-ambassador="true"] .phone-screen {
+    .stage[data-phase="ended"] .player-card[data-phone="true"][data-lingo-ambassador="true"] .phone-screen,
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-lingo-villain="true"] .phone-screen,
+    .stage[data-phase="results"] .player-card[data-phone="true"][data-lingo-villain="true"] .phone-screen,
+    .stage[data-phase="ended"] .player-card[data-phone="true"][data-lingo-villain="true"] .phone-screen {
       padding-top: 12%;
+    }
+
+    .player-villain-kicker {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      text-align: center;
+      font-size: 0.88em;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      line-height: 1.1;
+      text-transform: uppercase;
+      color: #ff8fa3;
+      text-shadow: 0 2px 0 #000, 0 0 16px rgba(255, 40, 80, 0.7);
+    }
+
+    .player-villain-badge {
+      position: absolute;
+      top: 1.2%;
+      left: 50%;
+      right: auto;
+      translate: -50% -42%;
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+      width: 84%;
+      max-width: 84%;
+      pointer-events: none;
+      filter: drop-shadow(0 1px 0 #000) drop-shadow(0 0 8px rgba(255, 40, 80, 0.75));
+    }
+
+    .player-villain-badge svg {
+      display: block;
+      width: clamp(40px, 32cqw, 56px);
+      height: clamp(40px, 32cqw, 56px);
+    }
+
+    .player-villain-badge .player-badge-title {
+      color: #ffb3c4;
+      text-shadow: 0 1px 0 #000, 0 0 8px rgba(255, 40, 80, 0.75);
+    }
+
+    .player-card[data-lingo-villain="true"] .player-name,
+    .player-card[data-lingo-villain="true"] .player-name-text {
+      color: #ff8fa3 !important;
+      text-shadow:
+        0 2px 0 #000,
+        0 0 14px rgba(255, 40, 80, 0.75) !important;
+    }
+
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-lingo-villain="true"] .phone-shell,
+    .stage[data-phase="results"] .player-card[data-phone="true"][data-lingo-villain="true"] .phone-shell,
+    .stage[data-phase="ended"] .player-card[data-phone="true"][data-lingo-villain="true"] .phone-shell {
+      filter: drop-shadow(0 0 12px rgba(255, 40, 70, 0.85));
+    }
+
+    .stage[data-phase="idle"] .player-card[data-phone="true"][data-lingo-villain="true"] .phone-screen {
+      padding-top: 28cqh;
+    }
+
+    .stage[data-phase="idle"] .player-card[data-phone="true"] .player-villain-badge {
+      top: 6%;
+      left: 8%;
+      translate: none;
+      width: auto;
+      max-width: none;
+    }
+
+    .stage[data-phase="idle"] .player-card[data-phone="true"] .player-villain-badge svg {
+      width: clamp(28px, 30cqh, 52px);
+      height: clamp(28px, 30cqh, 52px);
+    }
+
+    .stage[data-phase="idle"] .player-card[data-phone="true"][data-lingo-villain="true"] {
+      padding: 0 !important;
+      min-height: 0 !important;
+      border-width: 0 !important;
+      box-shadow: none !important;
+      overflow: visible;
     }
 
     .stage[data-phase="guessing"] .player-badge-title,
@@ -6410,8 +6536,9 @@
 
         <div class="solve-fanfare" id="solveFanfare" hidden aria-live="polite">
           <div class="solve-fanfare-inner">
-            <p class="solve-fanfare-kicker">Correct guess!</p>
+            <p class="solve-fanfare-kicker" id="solveFanfareKicker">Correct guess!</p>
             <ul class="solve-fanfare-names" id="solveFanfareNames"></ul>
+            <p class="solve-fanfare-note" id="solveFanfareNote" hidden></p>
           </div>
         </div>
 
@@ -6576,7 +6703,7 @@
     </div>
   </div>
 
-  <script src="/show-features.js?v=25"></script>
+  <script src="/show-features.js?v=26"></script>
   <script src="/typeo-brand.js"></script>
   <script src="/event-code.js"></script>
   <script>
@@ -6588,7 +6715,9 @@
       championFanfare: document.getElementById("championFanfare"),
       championFanfareName: document.getElementById("championFanfareName"),
       solveFanfare: document.getElementById("solveFanfare"),
+      solveFanfareKicker: document.getElementById("solveFanfareKicker"),
       solveFanfareNames: document.getElementById("solveFanfareNames"),
+      solveFanfareNote: document.getElementById("solveFanfareNote"),
       phaseCallout: document.getElementById("phaseCallout"),
       phaseCalloutKicker: document.getElementById("phaseCalloutKicker"),
       phaseCalloutTitle: document.getElementById("phaseCalloutTitle"),
@@ -6767,8 +6896,8 @@
     const DEMO_CHAMPION = "The Emperor's New Clone";
     const LINGO_AMBASSADOR_ALIASES = new Set(["jeewee"]);
     const LINGO_AMBASSADOR_DISPLAY = "Jeewee";
-    const LINGO_VILLAIN_ALIASES = new Set(["lee"]);
-    const LINGO_VILLAIN_DISPLAY = "Lee";
+    const LINGO_VILLAIN_ALIASES = new Set(["brokenbuzzer", "broken_buzzer", "broken buzzer"]);
+    const LINGO_VILLAIN_DISPLAY = "BrokenBuzzer";
     let lastAwardAllBallsSeq = null;
     let communismScoreHold = null;
     let communismScoreGeneration = 0;
@@ -6801,6 +6930,9 @@
           : DEMO_PLAYER_NAMES[index];
         if (IS_DEMO && index === 8 && count > 8) {
           displayName = LINGO_AMBASSADOR_DISPLAY;
+        }
+        if (IS_DEMO && index === 10 && count > 10) {
+          displayName = LINGO_VILLAIN_DISPLAY;
         }
         const extras = demoPlayerExtras(index);
         return {
@@ -7101,12 +7233,69 @@
       card.querySelector(".player-ambassador-badge")?.remove();
     }
 
+    let villainIconSeq = 0;
+
+    function villainIconSvg() {
+      const id = villainIconSeq += 1;
+      return `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+        <defs>
+          <radialGradient id="vil-rim-${id}" cx="36%" cy="30%" r="72%">
+            <stop offset="0" stop-color="#ffd0d8"/>
+            <stop offset="0.42" stop-color="#ff3355"/>
+            <stop offset="1" stop-color="#6a0018"/>
+          </radialGradient>
+        </defs>
+        <circle cx="32" cy="32" r="30" fill="url(#vil-rim-${id})" stroke="#4a0010" stroke-width="1.2"/>
+        <circle cx="32" cy="32" r="23" fill="#140208" stroke="#ff4d6a" stroke-width="2.2"/>
+        <path fill="#ff3355" d="M22 26 16 12l10 10z"/>
+        <path fill="#ff3355" d="M42 26 48 12 38 22z"/>
+        <path fill="#ffe4ea" d="M22 32h7l-1.4 5H23.2zM35 32h7l-1.2 5h-4.6z"/>
+        <path d="M23 43c3.2 4 14.8 4 18 0" fill="none" stroke="#ff4d6a" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>`;
+    }
+
+    const VILLAIN_KICKER_HTML = "Villain";
+
+    function renderVillainKicker() {
+      const kicker = document.createElement("div");
+      kicker.className = "player-villain-kicker";
+      kicker.textContent = VILLAIN_KICKER_HTML;
+      return kicker;
+    }
+
+    function renderVillainBadge() {
+      const badge = document.createElement("span");
+      badge.className = "player-villain-badge";
+      badge.innerHTML = villainIconSvg();
+      const title = document.createElement("span");
+      title.className = "player-badge-title";
+      title.textContent = "VILLAIN";
+      badge.appendChild(title);
+      return badge;
+    }
+
     function ensureVillainChrome(card) {
       card.dataset.lingoVillain = "true";
+      let kicker = card.querySelector(".player-villain-kicker");
+      if (!kicker) {
+        card.insertBefore(renderVillainKicker(), card.firstChild);
+      } else if (kicker.textContent !== VILLAIN_KICKER_HTML) {
+        kicker.textContent = VILLAIN_KICKER_HTML;
+      }
+      if (!card.querySelector(".player-villain-badge")) {
+        card.appendChild(renderVillainBadge());
+      } else if (!card.querySelector(".player-villain-badge .player-badge-title")) {
+        const title = document.createElement("span");
+        title.className = "player-badge-title";
+        title.textContent = "VILLAIN";
+        card.querySelector(".player-villain-badge").appendChild(title);
+      }
     }
 
     function clearVillainChrome(card) {
       delete card.dataset.lingoVillain;
+      card.querySelector(".player-villain-kicker")?.remove();
+      card.querySelector(".player-villain-badge")?.remove();
     }
 
     function renderDisplayBroadcast(state) {
@@ -9854,7 +10043,29 @@
       }, 2600);
     }
 
+    function paintSolveFanfare(names, blindBalls) {
+      const blind = Math.max(0, Math.round(Number(blindBalls) || 0));
+      els.solveFanfare.dataset.tone = blind ? "blind" : "solve";
+      if (els.solveFanfareKicker) {
+        els.solveFanfareKicker.textContent = blind ? "Blind solve" : "Correct guess!";
+      }
+      if (els.solveFanfareNote) {
+        els.solveFanfareNote.hidden = !blind;
+        els.solveFanfareNote.textContent = blind ? `${blind} balls` : "";
+      }
+      els.solveFanfareNames.replaceChildren();
+      const item = document.createElement("li");
+      item.textContent = formatFanfareNameList(names);
+      els.solveFanfareNames.appendChild(item);
+      els.solveFanfare.hidden = false;
+    }
+
     function renderSolveFanfare(state, previousPhase) {
+      const preview = new URLSearchParams(location.search).get("fanfare");
+      if (preview === "blind" || preview === "solve") {
+        paintSolveFanfare(["Jordan"], preview === "blind" ? 6 : 0);
+        return;
+      }
       const phase = state.phase || "idle";
       if (previousPhase !== "guessing" || (phase !== "results" && phase !== "ended")) {
         return;
@@ -9865,20 +10076,15 @@
         return;
       }
       lastRevealFanfareKey = key;
-
-      els.solveFanfareNames.replaceChildren();
-      const item = document.createElement("li");
-      item.textContent = formatFanfareNameList(winners.map((winner) => winner.displayName));
-      els.solveFanfareNames.appendChild(item);
-
-      els.solveFanfare.hidden = false;
+      const blindBalls = Math.max(0, Math.round(Number(state.blindSolveBalls) || 0));
+      paintSolveFanfare(winners.map((winner) => winner.displayName), blindBalls);
       if (solveFanfareTimer) {
         window.clearTimeout(solveFanfareTimer);
       }
       solveFanfareTimer = window.setTimeout(() => {
         els.solveFanfare.hidden = true;
         solveFanfareTimer = null;
-      }, 3800);
+      }, blindBalls ? 5200 : 3800);
     }
 
     function renderChampionFanfare(state) {

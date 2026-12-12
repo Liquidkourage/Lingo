@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/typeo-brand.css" />
-  <link rel="stylesheet" href="/show-features.css?v=12" />
+  <link rel="stylesheet" href="/show-features.css?v=13" />
   <style>
     :root {
       --show-gold: #e6b800;
@@ -1608,6 +1608,30 @@
       color: var(--show-green);
     }
 
+    .host-solve-fanfare-note {
+      margin: 0.45rem 0 0;
+      font-size: 0.95rem;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #fff6c2;
+    }
+
+    .host-solve-fanfare[data-tone="blind"] .host-solve-fanfare-inner {
+      border-color: rgba(255, 214, 74, 0.95);
+      background: linear-gradient(180deg, rgba(62, 36, 0, 0.96) 0%, rgba(16, 8, 0, 0.98) 100%);
+      box-shadow: 0 0 40px rgba(255, 196, 0, 0.45);
+    }
+
+    .host-solve-fanfare[data-tone="blind"] .host-solve-fanfare-kicker {
+      color: #ffe14a;
+      letter-spacing: 0.18em;
+    }
+
+    .host-solve-fanfare[data-tone="blind"] .host-solve-fanfare-names li {
+      color: #fff;
+    }
+
     .host-shot-call {
       margin: 0 0 8px;
       color: var(--show-cyan);
@@ -1800,8 +1824,9 @@
 
       <div class="host-solve-fanfare" id="hostSolveFanfare" hidden aria-live="polite">
         <div class="host-solve-fanfare-inner">
-          <p class="host-solve-fanfare-kicker">Correct guess!</p>
+          <p class="host-solve-fanfare-kicker" id="hostSolveFanfareKicker">Correct guess!</p>
           <ul class="host-solve-fanfare-names" id="hostSolveFanfareNames"></ul>
+          <p class="host-solve-fanfare-note" id="hostSolveFanfareNote" hidden></p>
         </div>
       </div>
 
@@ -2127,7 +2152,7 @@
     </div>
   </div>
 
-  <script src="/show-features.js?v=25"></script>
+  <script src="/show-features.js?v=26"></script>
   <script>
     const PHASE_LABELS = {
       idle: 'Sign up open',
@@ -2210,7 +2235,9 @@
       hostTimerValue: document.getElementById('hostTimerValue'),
       hostMessageQueue: document.getElementById('hostMessageQueue'),
       hostSolveFanfare: document.getElementById('hostSolveFanfare'),
+      hostSolveFanfareKicker: document.getElementById('hostSolveFanfareKicker'),
       hostSolveFanfareNames: document.getElementById('hostSolveFanfareNames'),
+      hostSolveFanfareNote: document.getElementById('hostSolveFanfareNote'),
       hostUnsubmittedList: document.getElementById('hostUnsubmittedList'),
       hostUnsubmittedCount: document.getElementById('hostUnsubmittedCount'),
       hostBroadcastInput: document.getElementById('hostBroadcastInput'),
@@ -3117,6 +3144,15 @@
       if (!key || !winners.length || key === lastRevealFanfareKey) return;
       lastRevealFanfareKey = key;
 
+      const blindBalls = Math.max(0, Math.round(Number(state.blindSolveBalls) || 0));
+      els.hostSolveFanfare.dataset.tone = blindBalls ? 'blind' : 'solve';
+      if (els.hostSolveFanfareKicker) {
+        els.hostSolveFanfareKicker.textContent = blindBalls ? 'Blind solve' : 'Correct guess!';
+      }
+      if (els.hostSolveFanfareNote) {
+        els.hostSolveFanfareNote.hidden = !blindBalls;
+        els.hostSolveFanfareNote.textContent = blindBalls ? `${blindBalls} balls` : '';
+      }
       els.hostSolveFanfareNames.replaceChildren();
       winners.forEach((winner) => {
         const item = document.createElement('li');
@@ -3128,7 +3164,7 @@
       hostSolveFanfareTimer = window.setTimeout(() => {
         els.hostSolveFanfare.hidden = true;
         hostSolveFanfareTimer = null;
-      }, 3800);
+      }, blindBalls ? 5200 : 3800);
     }
 
     function renderHostUnsubmitted(state) {

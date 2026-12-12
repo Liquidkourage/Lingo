@@ -84,6 +84,13 @@
         gem.title = "Lingo Ambassador";
         badges.appendChild(gem);
       }
+      if (entry.isVillain) {
+        const mark = document.createElement("span");
+        mark.className = "leaderboard-badge leaderboard-badge--villain";
+        mark.textContent = "▼";
+        mark.title = "Villain";
+        badges.appendChild(mark);
+      }
       name.append(badges, document.createTextNode(entry.displayName || "Player"));
       const balls = document.createElement("span");
       balls.className = "leaderboard-balls";
