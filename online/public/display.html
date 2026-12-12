@@ -5844,17 +5844,64 @@
     }
 
     .player-card[data-lingo-villain="true"] .player-name,
-    .player-card[data-lingo-villain="true"] .player-name-text {
-      color: #ff8fa3 !important;
+    .player-card[data-lingo-villain="true"] .player-name-text,
+    .stage[data-phase="idle"] .player-card[data-lingo-villain="true"] .player-name,
+    .stage[data-phase="idle"] .player-card[data-lingo-villain="true"] .player-name-text,
+    .stage[data-phase="guessing"] .player-card[data-lingo-villain="true"] .player-name,
+    .stage[data-phase="results"] .player-card[data-lingo-villain="true"] .player-name,
+    .stage[data-phase="ended"] .player-card[data-lingo-villain="true"] .player-name,
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-lingo-villain="true"] .player-name,
+    .stage[data-phase="results"] .player-card[data-phone="true"][data-lingo-villain="true"] .player-name,
+    .stage[data-phase="ended"] .player-card[data-phone="true"][data-lingo-villain="true"] .player-name,
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-lingo-villain="true"] .player-name-text,
+    .stage[data-phase="results"] .player-card[data-phone="true"][data-lingo-villain="true"] .player-name-text,
+    .stage[data-phase="ended"] .player-card[data-phone="true"][data-lingo-villain="true"] .player-name-text {
+      color: #ff4d6a !important;
       text-shadow:
         0 2px 0 #000,
-        0 0 14px rgba(255, 40, 80, 0.75) !important;
+        0 0 14px rgba(255, 40, 80, 0.85) !important;
+    }
+
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-lingo-villain="true"]::before,
+    .stage[data-phase="results"] .player-card[data-phone="true"][data-lingo-villain="true"]::before,
+    .stage[data-phase="ended"] .player-card[data-phone="true"][data-lingo-villain="true"]::before {
+      box-shadow:
+        inset 0 0 0 2px #ff4d6a,
+        inset 0 0 0 5px #6a0018,
+        0 0 18px rgba(255, 40, 70, 0.95);
     }
 
     .stage[data-phase="guessing"] .player-card[data-phone="true"][data-lingo-villain="true"] .phone-shell,
     .stage[data-phase="results"] .player-card[data-phone="true"][data-lingo-villain="true"] .phone-shell,
-    .stage[data-phase="ended"] .player-card[data-phone="true"][data-lingo-villain="true"] .phone-shell {
-      filter: drop-shadow(0 0 12px rgba(255, 40, 70, 0.85));
+    .stage[data-phase="ended"] .player-card[data-phone="true"][data-lingo-villain="true"] .phone-shell,
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-lingo-villain="true"][data-status="waiting"] .phone-shell,
+    .stage[data-phase="guessing"] .player-card[data-phone="true"][data-lingo-villain="true"][data-status="locked"] .phone-shell,
+    .stage[data-phase="results"] .player-card[data-phone="true"][data-lingo-villain="true"][data-status="locked"] .phone-shell,
+    .stage[data-phase="results"] .player-card[data-phone="true"][data-lingo-villain="true"][data-status="winner"] .phone-shell,
+    .stage[data-phase="ended"] .player-card[data-phone="true"][data-lingo-villain="true"][data-status="winner"] .phone-shell {
+      filter: drop-shadow(0 0 14px rgba(255, 40, 70, 0.95));
+    }
+
+    .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-villain-badge,
+    .stage[data-phase="results"] .player-card[data-phone="true"] .player-villain-badge,
+    .stage[data-phase="ended"] .player-card[data-phone="true"] .player-villain-badge {
+      top: 1.2%;
+      left: 50%;
+      right: auto;
+      translate: -50% -42%;
+      z-index: 8;
+      width: auto;
+      max-width: 84%;
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+    }
+
+    .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-villain-badge svg,
+    .stage[data-phase="results"] .player-card[data-phone="true"] .player-villain-badge svg,
+    .stage[data-phase="ended"] .player-card[data-phone="true"] .player-villain-badge svg {
+      width: clamp(40px, 32cqw, 56px);
+      height: clamp(40px, 32cqw, 56px);
     }
 
     .stage[data-phase="idle"] .player-card[data-phone="true"][data-lingo-villain="true"] .phone-screen {
