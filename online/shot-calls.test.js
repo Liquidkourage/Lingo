@@ -1,5 +1,5 @@
 const assert = require("assert");
-const { openBanner, resultBanner, buildShow, canCoverBet, hasFreeBall, normalizeShotStake, personalNote } = require("./shot-calls");
+const { openBanner, resultBanner, buildShow, debitBall, normalizeShotStake, personalNote } = require("./shot-calls");
 
 assert.strictEqual(openBanner(["Jordan"]), "Shot call: Jordan");
 assert.strictEqual(openBanner(["Jordan", "Sam"]), "Shot calls: Jordan and Sam");
@@ -11,21 +11,14 @@ assert.strictEqual(resultBanner([
 assert.strictEqual(resultBanner([
   { callerName: "Jordan", correct: true, paidCount: 0 },
 ]), "Jordan had it.");
-assert.strictEqual(hasFreeBall(1, 0), true);
-assert.strictEqual(hasFreeBall(1, 1), false);
-assert.strictEqual(hasFreeBall(0, 0), false);
+assert.strictEqual(debitBall(4), 3);
+assert.strictEqual(debitBall(0), -1);
+assert.strictEqual(debitBall(-2), -3);
 assert.strictEqual(normalizeShotStake(1), 1);
 assert.strictEqual(normalizeShotStake(0), 0);
 assert.strictEqual(normalizeShotStake(2), 0);
 assert.strictEqual(normalizeShotStake("1"), 1);
 assert.strictEqual(normalizeShotStake("yes"), 0);
-assert.strictEqual(canCoverBet(1, false, 1, 1, 0), true);
-assert.strictEqual(canCoverBet(1, true, 1, 3, 0), false);
-assert.strictEqual(canCoverBet(0, false, 1, 3, 0), false);
-assert.strictEqual(canCoverBet(1, false, 2, 3, 0), false);
-assert.strictEqual(canCoverBet(2, false, 1, 0, 0), false);
-assert.strictEqual(canCoverBet(2, false, 1, 1, 1), false);
-assert.strictEqual(canCoverBet(2, false, 1, 2, 1), true);
 assert.deepStrictEqual(buildShow("open", [
   { callerName: "Jordan", doubts: 1 },
   { callerName: "Sam", doubts: 0 },

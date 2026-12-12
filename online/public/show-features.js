@@ -689,10 +689,14 @@
       const el = card.querySelector(".player-balls");
       if (!el) return;
       const face = el.querySelector(".player-balls-n");
-      const current = Number(face ? face.textContent : el.textContent) || 0;
+      const parsed = Number(face ? face.textContent : el.textContent);
+      const current = Number.isFinite(parsed) ? Math.trunc(parsed) : 0;
       const next = current + 1;
-      if (face) face.textContent = String(next);
-      else el.textContent = String(next);
+      const label = String(next);
+      if (face) face.textContent = label;
+      else el.textContent = label;
+      el.dataset.digits = String(label.length);
+      el.dataset.sign = next < 0 ? "neg" : "pos";
       el.setAttribute("aria-label", `${next} ball${next === 1 ? "" : "s"}`);
       el.classList.remove("is-score-pop");
       void el.offsetWidth;

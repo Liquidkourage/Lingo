@@ -1,8 +1,9 @@
 /**
  * Optional side bet during guessing, before anyone has solved.
  * A shot call can go up with no ball. The caller may put one ball on it.
- * One other player can match that ball. Both sides need a ball for it to be on.
- * The word stays secret. If there is a bet, the loser pays the winner that ball.
+ * One other player can match that ball, even if either of them is at zero.
+ * The word stays secret. If there is a bet, the loser pays the winner that ball
+ * and the loser's count can go negative.
  */
 
 const { isFiveLetterWord, isLegalWord, normalizeWordInput } = require("./words");
@@ -44,16 +45,13 @@ function offeredBalls(row) {
   return stakeBalls(Math.max(Number(row?.stake) || 0, Number(row?.doubts) || 0));
 }
 
-function hasFreeBall(balls, reserved) {
-  return Number(balls) >= Number(reserved) + 1;
+function signedBalls(value) {
+  const n = Math.trunc(Number(value));
+  return Number.isFinite(n) ? n : 0;
 }
 
-function canCoverBet(callerBalls, callHasBet, callerReserved, bettorBalls, bettorReserved) {
-  if (callHasBet) return false;
-  const callerStillCovers = Number(callerBalls) >= 1
-    && Number(callerBalls) >= Number(callerReserved);
-  const bettorCanStake = hasFreeBall(bettorBalls, bettorReserved);
-  return callerStillCovers && bettorCanStake;
+function debitBall(balls) {
+  return signedBalls(balls) - 1;
 }
 
 function buildShow(kind, rows) {
@@ -105,28 +103,6 @@ function personalNote(mine, doubted) {
     if (doubted.length > 1) parts.push(`+${doubted.length - 1}`);
   }
   return parts.join(" ");
-}
-
-async function reservedBalls(client, sessionId, playerId) {
-  const calls = await client.query(
-    `select count(*)::int as count
-     from shot_calls
-     where session_id = $1
-       and caller_player_id = $2
-       and ball_stake > 0
-       and settled_at is null`,
-    [sessionId, playerId],
-  );
-  const bets = await client.query(
-    `select count(*)::int as count
-     from shot_call_doubts d
-     join shot_calls c on c.id = d.shot_call_id
-     where d.player_id = $1
-       and c.session_id = $2
-       and c.settled_at is null`,
-    [playerId, sessionId],
-  );
-  return Number(calls.rows[0]?.count || 0) + Number(bets.rows[0]?.count || 0);
 }
 
 async function roomAlreadySolved(client, sessionId) {
@@ -235,17 +211,6 @@ async function place(client, state, player, rawWord, rawStake) {
   );
   if (existing.rowCount) throw new Error("You already called a shot this window.");
   const stake = normalizeShotStake(rawStake);
-  if (stake === 1) {
-    const seat = await client.query(
-      `select balls from players where id = $1 for update`,
-      [player.id],
-    );
-    const balls = Number(seat.rows[0]?.balls || 0);
-    const reserved = await reservedBalls(client, state.session_id, player.id);
-    if (!hasFreeBall(balls, reserved)) {
-      throw new Error("You need a ball to put on that shot.");
-    }
-  }
   await lockCalledGuess(client, state, player, word);
   await client.query(
     `insert into shot_calls (
@@ -307,24 +272,6 @@ async function doubt(client, state, player, shotCallId) {
   );
   if (Number(doubtCount.rows[0]?.count || 0) >= 1) {
     throw new Error("That shot already has a bet.");
-  }
-  const seats = await client.query(
-    `select id, balls
-     from players
-     where id = any($1::bigint[])
-     order by id
-     for update`,
-    [[Number(call.caller_player_id), Number(player.id)]],
-  );
-  const caller = seats.rows.find((row) => Number(row.id) === Number(call.caller_player_id));
-  const bettor = seats.rows.find((row) => Number(row.id) === Number(player.id));
-  const callerReserved = await reservedBalls(client, state.session_id, call.caller_player_id);
-  const bettorReserved = await reservedBalls(client, state.session_id, player.id);
-  if (!bettor || !hasFreeBall(bettor.balls, bettorReserved)) {
-    throw new Error("You need a ball to bet.");
-  }
-  if (!caller || !canCoverBet(caller.balls, false, callerReserved, bettor.balls, bettorReserved)) {
-    throw new Error("They don't have a ball to cover that bet.");
   }
   await client.query(
     `insert into shot_call_doubts (shot_call_id, player_id, doubter_name)
@@ -406,8 +353,8 @@ async function settle(client, state) {
   );
   const seats = new Map(locked.rows.map((row) => [Number(row.id), {
     id: Number(row.id),
-    balls: Number(row.balls) || 0,
-    start: Number(row.balls) || 0,
+    balls: signedBalls(row.balls),
+    start: signedBalls(row.balls),
     userId: row.user_id ? Number(row.user_id) : null,
     displayName: row.display_name,
   }]));
@@ -434,9 +381,9 @@ async function settle(client, state) {
       const doubter = seats.get(Number(row.player_id));
       const payer = correct ? doubter : caller;
       const payee = correct ? caller : doubter;
-      if (!payer || !payee || payer.balls < 1) continue;
-      payer.balls -= 1;
-      payee.balls += 1;
+      if (!payer || !payee) continue;
+      payer.balls = debitBall(payer.balls);
+      payee.balls = signedBalls(payee.balls) + 1;
       paid += 1;
       await client.query(
         `update shot_call_doubts set paid = true where shot_call_id = $1 and player_id = $2`,
@@ -527,15 +474,6 @@ async function present(client, state, playerId) {
     }
     const mineRow = open.rows.find((row) => Number(row.caller_player_id) === viewerId) || null;
     const solved = await roomAlreadySolved(client, state.session_id);
-    let freeBall = false;
-    if (viewerId && !solved) {
-      const seat = await client.query(
-        `select balls from players where id = $1`,
-        [viewerId],
-      );
-      const reserved = await reservedBalls(client, state.session_id, viewerId);
-      freeBall = hasFreeBall(Number(seat.rows[0]?.balls || 0), reserved);
-    }
     const calls = open.rows
       .filter((row) => Number(row.caller_player_id) !== viewerId)
       .map((row) => {
@@ -547,7 +485,7 @@ async function present(client, state, playerId) {
           stake,
           doubts: bets,
           doubted: doubted.has(Number(row.id)),
-          canBet: !solved && stake === 1 && bets === 0 && freeBall,
+          canBet: !solved && stake === 1 && bets === 0,
         };
       });
     return {
@@ -561,7 +499,7 @@ async function present(client, state, playerId) {
       } : null,
       note: "",
       canCall: !solved && !mineRow,
-      canStake: !solved && !mineRow && freeBall,
+      canStake: !solved && !mineRow,
       show: buildShow("open", open.rows.map((row) => ({
         callerName: row.caller_name,
         stake: normalizeShotStake(row.ball_stake),
@@ -636,8 +574,8 @@ module.exports = {
   stakeBalls,
   normalizeShotStake,
   offeredBalls,
-  hasFreeBall,
-  canCoverBet,
+  signedBalls,
+  debitBall,
   personalNote,
   place,
   doubt,

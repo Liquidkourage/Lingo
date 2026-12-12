@@ -3927,6 +3927,12 @@
       white-space: nowrap;
     }
 
+    .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-balls[data-digits="3"],
+    .stage[data-phase="results"] .player-card[data-phone="true"] .player-balls[data-digits="3"],
+    .stage[data-phase="ended"] .player-card[data-phone="true"] .player-balls[data-digits="3"] {
+      font-size: clamp(8px, 7.5cqw, 11px);
+    }
+
     .stage[data-phase="guessing"] .player-card[data-phone="true"] .player-balls::before,
     .stage[data-phase="results"] .player-card[data-phone="true"] .player-balls::before,
     .stage[data-phase="ended"] .player-card[data-phone="true"] .player-balls::before,
@@ -6576,7 +6582,7 @@
     </div>
   </div>
 
-  <script src="/show-features.js?v=24"></script>
+  <script src="/show-features.js?v=25"></script>
   <script src="/typeo-brand.js"></script>
   <script src="/event-code.js"></script>
   <script>
@@ -8901,8 +8907,13 @@
       card.querySelector(".player-champion-kicker")?.remove();
     }
 
+    function signedPlayerBalls(balls) {
+      const n = Math.trunc(Number(balls));
+      return Number.isFinite(n) ? n : 0;
+    }
+
     function formatPlayerBalls(balls) {
-      return String(Math.max(0, Number(balls || 0)));
+      return String(signedPlayerBalls(balls));
     }
 
     function setPlayerBallsFace(el, balls) {
@@ -8915,6 +8926,8 @@
         el.appendChild(face);
       }
       face.textContent = value;
+      el.dataset.digits = String(value.length);
+      el.dataset.sign = signedPlayerBalls(balls) < 0 ? "neg" : "pos";
       el.setAttribute("aria-label", playerBallsAriaLabel(balls));
     }
 
@@ -8966,7 +8979,7 @@
     }
 
     function playerBallsAriaLabel(balls) {
-      const total = Math.max(0, Number(balls || 0));
+      const total = signedPlayerBalls(balls);
       return `${total} ball${total === 1 ? "" : "s"}`;
     }
 
@@ -8989,7 +9002,7 @@
       displayBallSnapshot = {
         potBalls: displayPotBalls(state),
         playerBalls: new Map(
-          players.map((player) => [playerBallSnapshotKey(player), Math.max(0, Number(player.balls || 0))]),
+          players.map((player) => [playerBallSnapshotKey(player), signedPlayerBalls(player.balls)]),
         ),
       };
     }
@@ -9011,11 +9024,11 @@
     }
 
     function displayPlayerBallsPublic(player) {
-      const raw = Math.max(0, Number(player?.balls || 0));
+      const raw = signedPlayerBalls(player?.balls);
       if (!communismScoreHold) return raw;
       const landed = communismScoreHold.landed.get(playerBoardPlayerKey(player)) || 0;
       const pending = Math.max(0, communismScoreHold.each - landed);
-      return Math.max(0, raw - pending);
+      return raw - pending;
     }
 
     function syncDisplayBallSnapshot(state, previousPhase) {

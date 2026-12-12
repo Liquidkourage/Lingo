@@ -411,6 +411,7 @@
     .meta-value.balls {
       color: var(--show-green);
       text-shadow: 0 0 20px rgba(0, 255, 85, 0.65);
+      white-space: nowrap;
     }
 
     .result-feedback {
@@ -2228,7 +2229,7 @@
         <summary>How to play</summary>
         Join with a name, then wait for the host to start. Type a five-letter guess each round.
         Colors and symbols show how close you are: ▪ correct spot, ○ right letter wrong spot, ✕ not in the word.
-        Earn balls for correct solves. Call a shot if you already have the word. Putting 1 ball on it is optional. One player can match that bet before anyone has solved. During bingo, your card marks itself — tap BINGO! when you have a line.
+        Earn balls for correct solves. Call a shot if you already have the word. Putting 1 ball on it is optional, even at zero. One player can match that bet before anyone has solved, and the loser can go negative. During bingo, your card marks itself — tap BINGO! when you have a line.
         <p class="rules-full-link"><a href="/rules">Read the full rules</a></p>
       </details>
 
@@ -2542,7 +2543,7 @@
 
   <script src="/bingo-shared.js"></script>
   <script src="/bingo-player.js"></script>
-  <script src="/show-features.js?v=24"></script>
+  <script src="/show-features.js?v=25"></script>
   <script src="/typeo-brand.js"></script>
   <script src="/event-code.js"></script>
   <script>

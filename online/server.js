@@ -4750,10 +4750,10 @@ async function handleAdminAction(action, body) {
       if (!Number.isFinite(playerId) || playerId <= 0) {
         throw new Error("playerId is required.");
       }
-      if (!Number.isFinite(balls) || balls < 0) {
-        throw new Error("balls must be a non-negative number.");
+      if (!Number.isFinite(balls)) {
+        throw new Error("balls must be a whole number.");
       }
-      const nextBalls = Math.max(0, Math.round(balls));
+      const nextBalls = Math.round(balls);
       const client = await pool.connect();
       try {
         await client.query("begin");
