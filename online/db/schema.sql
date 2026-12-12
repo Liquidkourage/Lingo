@@ -299,11 +299,14 @@ create table if not exists shot_calls (
   caller_player_id bigint not null,
   caller_name text not null,
   word text not null,
+  ball_stake integer not null default 0,
   created_at timestamptz not null default now(),
   settled_at timestamptz,
   correct boolean,
   unique (session_id, round_number, guess_window_seq, caller_player_id)
 );
+
+alter table shot_calls add column if not exists ball_stake integer not null default 1;
 
 create index if not exists idx_shot_calls_open
   on shot_calls (session_id, round_number, guess_window_seq)

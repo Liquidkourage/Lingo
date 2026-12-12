@@ -2625,6 +2625,7 @@ async function buildPublicStatePayload(state, displayName, playerToken, client =
     viewer.shotCall = shots.mine;
     viewer.shotCallNote = shots.note;
     viewer.canCallShot = Boolean(shots.canCall && viewer.sessionValid && !viewer.isSolved);
+    viewer.canStakeBall = Boolean(shots.canStake && viewer.sessionValid && !viewer.isSolved);
   }
   return {
     ...publicState,
@@ -3979,7 +3980,7 @@ app.post("/api/public/shot-call", async (req, res) => {
     await client.query("begin");
     const state = await getStateForUpdate(client);
     const { playerRow, authToken } = await publicPlayerRow(state, req.body || {}, client);
-    await shotCall.place(client, state, playerRow, req.body?.word);
+    await shotCall.place(client, state, playerRow, req.body?.word, req.body?.stake);
     let nextState = await getState(client);
     nextState = await maybeAutoRevealIfAllSubmitted(nextState, client);
     await client.query("commit");

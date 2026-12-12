@@ -1006,6 +1006,44 @@
       box-shadow: 0 0 16px rgba(230, 184, 0, 0.22);
     }
 
+    #shotStakeToggle {
+      grid-column: 1 / -1;
+      justify-self: center;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      width: auto;
+      min-height: 44px;
+      padding: 0.4rem 0.95rem;
+      letter-spacing: 0.08em;
+    }
+
+    #shotStakeToggle[hidden] {
+      display: none !important;
+    }
+
+    #shotStakeToggle::before {
+      content: "";
+      width: 0.9rem;
+      height: 0.9rem;
+      border-radius: 50%;
+      border: 2px solid currentColor;
+      background: transparent;
+      flex: 0 0 auto;
+    }
+
+    #shotStakeToggle[aria-pressed="true"] {
+      color: var(--show-gold-hot);
+      border-color: rgba(230, 184, 0, 0.9);
+      box-shadow: 0 0 14px rgba(230, 184, 0, 0.35);
+    }
+
+    #shotStakeToggle[aria-pressed="true"]::before {
+      border-color: transparent;
+      background: radial-gradient(circle at 35% 30%, #fff6c2, #e6b800 46%, #8a6400 78%);
+    }
+
     .shot-call-alert {
       margin: 0 0 0.55rem;
     }
@@ -2190,7 +2228,7 @@
         <summary>How to play</summary>
         Join with a name, then wait for the host to start. Type a five-letter guess each round.
         Colors and symbols show how close you are: ▪ correct spot, ○ right letter wrong spot, ✕ not in the word.
-        Earn balls for correct solves. Call a shot if you already have the word. One player can bet 1 ball, before anyone has solved. You need a ball to call or to bet. During bingo, your card marks itself — tap BINGO! when you have a line.
+        Earn balls for correct solves. Call a shot if you already have the word. Putting 1 ball on it is optional. One player can match that bet before anyone has solved. During bingo, your card marks itself — tap BINGO! when you have a line.
         <p class="rules-full-link"><a href="/rules">Read the full rules</a></p>
       </details>
 
@@ -2470,6 +2508,7 @@
             <button id="submitButton" class="btn-primary" type="button">Submit guess</button>
             <button id="clearButton" class="secondary" type="button">Clear</button>
             <button id="callShotButton" class="secondary" type="button" hidden>Call shot</button>
+            <button id="shotStakeToggle" class="secondary" type="button" hidden aria-pressed="false" aria-label="Put 1 ball on this shot call">1 ball</button>
           </div>
           <div class="shot-call-mine" id="shotCallMine" hidden></div>
           <p id="illegalGuessNote" class="illegal-guess-note" hidden aria-live="assertive">Not a word. You can't submit that.</p>
@@ -2634,6 +2673,7 @@
     let lastScrambleDisplay = '';
     let guessCaretIndex = null;
     let lastGuessWindowKey = '';
+    let shotStakeOn = false;
     let lastStatusContextKey = '';
 
     function isBingoMode(state) {
@@ -2818,7 +2858,7 @@
         name.textContent = call.callerName || '';
         poster.appendChild(kicker);
         poster.appendChild(name);
-        const stakes = Math.max(0, Math.min(1, Number(call.doubts) || 0));
+        const stakes = Math.max(0, Math.min(1, Math.max(Number(call.stake) || 0, Number(call.doubts) || 0)));
         if (stakes) poster.appendChild(shotBallRow(stakes));
         if (call.doubted || call.canBet) {
           const button = document.createElement('button');
@@ -2856,7 +2896,7 @@
           word.textContent = String(myCall.word || '').toUpperCase();
           mine.appendChild(kicker);
           mine.appendChild(word);
-          const stakes = Math.max(0, Math.min(1, Number(myCall.doubts) || 0));
+          const stakes = Math.max(0, Math.min(1, Math.max(Number(myCall.stake) || 0, Number(myCall.doubts) || 0)));
           if (stakes) mine.appendChild(shotBallRow(stakes));
         } else {
           mine.hidden = true;
@@ -2874,6 +2914,16 @@
         callButton.hidden = !(showCall && viewer.canCallShot);
         callButton.textContent = 'Call shot';
         callButton.disabled = false;
+      }
+      const stakeToggle = document.getElementById('shotStakeToggle');
+      if (stakeToggle) {
+        const offering = showCall && !myCall && viewer.canCallShot && viewer.canStakeBall;
+        stakeToggle.hidden = !offering;
+        stakeToggle.setAttribute('aria-pressed', offering && shotStakeOn ? 'true' : 'false');
+        stakeToggle.setAttribute('aria-label', offering && shotStakeOn
+          ? '1 ball is on this shot call'
+          : 'Put 1 ball on this shot call');
+        stakeToggle.textContent = offering && shotStakeOn ? '1 ball on' : '1 ball';
       }
       if (off) off.hidden = !(hidden && phase === 'guessing' && isViewerJoined(state));
     }
@@ -4026,6 +4076,7 @@
         // Manual on-screen typing leaves guessDraftDirty + leftover tiles, which
         // used to look like "still editing" and blocked the clear.
         lastGuessWindowKey = windowKey;
+        shotStakeOn = false;
         guessDraftDirty = false;
         const saved = normalizedGuessText(state.viewer.roundGuess || '');
         setGuessText(saved.length === 5 ? saved : '');
@@ -5681,14 +5732,21 @@
         return;
       }
       button.disabled = true;
+      const stake = !pulling && shotStakeOn && currentState?.viewer?.canStakeBall ? 1 : 0;
       const task = pulling
         ? postShotCall('/api/public/shot-call/cancel', {})
-        : postShotCall('/api/public/shot-call', { word: guess });
-      task.catch((error) => {
+        : postShotCall('/api/public/shot-call', { word: guess, stake });
+      task.then(() => {
+        if (!pulling) shotStakeOn = false;
+      }).catch((error) => {
         setMessage(error.message || 'Could not call that shot.', 'error');
       }).finally(() => {
         button.disabled = false;
       });
+    });
+    document.getElementById('shotStakeToggle')?.addEventListener('click', () => {
+      shotStakeOn = !shotStakeOn;
+      if (currentState) renderShotCalls(currentState);
     });
     document.getElementById('shotCallHide')?.addEventListener('click', () => {
       localStorage.setItem('lingo_shot_calls', 'off');

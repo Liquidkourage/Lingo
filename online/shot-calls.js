@@ -1,8 +1,8 @@
 /**
  * Optional side bet during guessing, before anyone has solved.
- * One shot call can take one bet, and that bet is one ball.
- * The caller and the bettor each need a ball that is not already on the line.
- * The word stays secret. The loser pays the winner that one ball.
+ * A shot call can go up with no ball. The caller may put one ball on it.
+ * One other player can match that ball. Both sides need a ball for it to be on.
+ * The word stays secret. If there is a bet, the loser pays the winner that ball.
  */
 
 const { isFiveLetterWord, isLegalWord, normalizeWordInput } = require("./words");
@@ -36,6 +36,14 @@ function stakeBalls(count) {
   return Math.max(0, Math.min(1, Number(count) || 0));
 }
 
+function normalizeShotStake(value) {
+  return Number(value) === 1 ? 1 : 0;
+}
+
+function offeredBalls(row) {
+  return stakeBalls(Math.max(Number(row?.stake) || 0, Number(row?.doubts) || 0));
+}
+
 function hasFreeBall(balls, reserved) {
   return Number(balls) >= Number(reserved) + 1;
 }
@@ -59,7 +67,7 @@ function buildShow(kind, rows) {
       name: nameOf(list[0]),
       verdict: "",
       chorus: list.slice(1).map(nameOf).filter(Boolean),
-      balls: list.reduce((total, row) => total + stakeBalls(row.doubts), 0),
+      balls: list.reduce((total, row) => total + offeredBalls(row), 0),
     };
   }
   const hits = list.filter((row) => row.correct);
@@ -105,6 +113,7 @@ async function reservedBalls(client, sessionId, playerId) {
      from shot_calls
      where session_id = $1
        and caller_player_id = $2
+       and ball_stake > 0
        and settled_at is null`,
     [sessionId, playerId],
   );
@@ -199,7 +208,7 @@ async function lockCalledGuess(client, state, player, word) {
   });
 }
 
-async function place(client, state, player, rawWord) {
+async function place(client, state, player, rawWord, rawStake) {
   if (String(state.phase || "") !== "guessing") {
     throw new Error("Shot calls are only open while guessing.");
   }
@@ -225,21 +234,24 @@ async function place(client, state, player, rawWord) {
     [state.session_id, state.round_number, windowSeq, player.id],
   );
   if (existing.rowCount) throw new Error("You already called a shot this window.");
-  const seat = await client.query(
-    `select balls from players where id = $1 for update`,
-    [player.id],
-  );
-  const balls = Number(seat.rows[0]?.balls || 0);
-  const reserved = await reservedBalls(client, state.session_id, player.id);
-  if (!hasFreeBall(balls, reserved)) {
-    throw new Error("You need a ball to call a shot.");
+  const stake = normalizeShotStake(rawStake);
+  if (stake === 1) {
+    const seat = await client.query(
+      `select balls from players where id = $1 for update`,
+      [player.id],
+    );
+    const balls = Number(seat.rows[0]?.balls || 0);
+    const reserved = await reservedBalls(client, state.session_id, player.id);
+    if (!hasFreeBall(balls, reserved)) {
+      throw new Error("You need a ball to put on that shot.");
+    }
   }
   await lockCalledGuess(client, state, player, word);
   await client.query(
     `insert into shot_calls (
-       session_id, round_number, guess_window_seq, caller_player_id, caller_name, word
+       session_id, round_number, guess_window_seq, caller_player_id, caller_name, word, ball_stake
      )
-     values ($1, $2, $3, $4, $5, $6)`,
+     values ($1, $2, $3, $4, $5, $6, $7)`,
     [
       state.session_id,
       state.round_number,
@@ -247,6 +259,7 @@ async function place(client, state, player, rawWord) {
       player.id,
       String(player.display_name || "").slice(0, 40),
       word,
+      stake,
     ],
   );
 }
@@ -284,6 +297,9 @@ async function doubt(client, state, player, shotCallId) {
     [call.id, player.id],
   );
   if (already.rowCount) throw new Error("You already bet.");
+  if (normalizeShotStake(call.ball_stake) !== 1) {
+    throw new Error("That shot has no ball on it.");
+  }
 
   const doubtCount = await client.query(
     `select count(*)::int as count from shot_call_doubts where shot_call_id = $1`,
@@ -480,13 +496,14 @@ async function present(client, state, playerId) {
     mine: null,
     note: "",
     canCall: false,
+    canStake: false,
     show: null,
   };
   if (!state.session_id || !round) return empty;
 
   if (phase === "guessing") {
     const open = await client.query(
-      `select c.id, c.caller_player_id, c.caller_name, c.word,
+      `select c.id, c.caller_player_id, c.caller_name, c.word, c.ball_stake,
               (select count(*)::int from shot_call_doubts d where d.shot_call_id = c.id) as doubts
        from shot_calls c
        where c.session_id = $1
@@ -523,12 +540,14 @@ async function present(client, state, playerId) {
       .filter((row) => Number(row.caller_player_id) !== viewerId)
       .map((row) => {
         const bets = stakeBalls(row.doubts);
+        const stake = normalizeShotStake(row.ball_stake);
         return {
           id: Number(row.id),
           callerName: row.caller_name,
+          stake,
           doubts: bets,
           doubted: doubted.has(Number(row.id)),
-          canBet: !solved && bets === 0 && freeBall,
+          canBet: !solved && stake === 1 && bets === 0 && freeBall,
         };
       });
     return {
@@ -537,12 +556,15 @@ async function present(client, state, playerId) {
       mine: mineRow ? {
         id: Number(mineRow.id),
         word: mineRow.word,
+        stake: normalizeShotStake(mineRow.ball_stake),
         doubts: stakeBalls(mineRow.doubts),
       } : null,
       note: "",
-      canCall: !solved && !mineRow && freeBall,
+      canCall: !solved && !mineRow,
+      canStake: !solved && !mineRow && freeBall,
       show: buildShow("open", open.rows.map((row) => ({
         callerName: row.caller_name,
+        stake: normalizeShotStake(row.ball_stake),
         doubts: Number(row.doubts) || 0,
       }))),
     };
@@ -612,6 +634,8 @@ module.exports = {
   resultBanner,
   buildShow,
   stakeBalls,
+  normalizeShotStake,
+  offeredBalls,
   hasFreeBall,
   canCoverBet,
   personalNote,
