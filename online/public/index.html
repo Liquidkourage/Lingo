@@ -1095,6 +1095,45 @@
       font-weight: 800;
     }
 
+    .shot-poster.is-quiet {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.35rem 0.55rem 0.35rem 0.7rem;
+      text-align: left;
+      box-shadow: none;
+    }
+
+    .shot-poster.is-quiet .shot-poster-kicker,
+    .shot-poster.is-quiet .shot-poster-balls,
+    .shot-poster.is-quiet .shot-poster-verdict {
+      display: none;
+    }
+
+    .shot-poster.is-quiet .shot-poster-name,
+    .shot-poster.is-quiet .shot-poster-word {
+      flex: 1;
+      min-width: 0;
+      margin: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      overflow-wrap: normal;
+      font-size: 0.95rem;
+      letter-spacing: 0.08em;
+      line-height: 1.1;
+    }
+
+    .shot-poster.is-quiet .shot-poster-doubt {
+      width: auto;
+      min-width: 44px;
+      min-height: 44px;
+      margin-top: 0;
+      padding: 0.4rem 0.85rem;
+      flex: 0 0 auto;
+    }
+
     .shot-call-hide {
       min-height: 44px;
     }
@@ -2704,7 +2743,33 @@
       return row;
     }
 
+    const shotVisualAt = new Map();
+    const shotVisualArmed = new Set();
+    let shotVisualState = null;
+
+    function shotHoldMs(kind) {
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduced) return 1400;
+      return kind === 'verdict' ? 2200 : 2600;
+    }
+
+    function shotVisualQuiet(key, kind) {
+      const now = Date.now();
+      if (!shotVisualAt.has(key)) shotVisualAt.set(key, now);
+      const hold = shotHoldMs(kind);
+      const age = now - shotVisualAt.get(key);
+      if (age < hold && !shotVisualArmed.has(key)) {
+        shotVisualArmed.add(key);
+        window.setTimeout(() => {
+          shotVisualArmed.delete(key);
+          if (shotVisualState) renderShotCalls(shotVisualState);
+        }, hold - age + 20);
+      }
+      return age >= hold;
+    }
+
     function renderShotCalls(state) {
+      shotVisualState = state;
       const alert = document.getElementById('shotCallAlert');
       const list = document.getElementById('shotCallList');
       const note = document.getElementById('shotCallNote');
@@ -2718,8 +2783,11 @@
       const calls = hidden ? [] : (Array.isArray(state?.shotCalls) ? state.shotCalls : []);
       const noteText = String(viewer.shotCallNote || '').trim();
       const myCall = viewer.shotCall;
+      const round = Number(state?.roundNumber || 0);
       list.replaceChildren();
-      if (noteText) {
+      let verdictVisible = false;
+      if (noteText && !shotVisualQuiet(`note:${round}:${noteText}`, 'verdict')) {
+        verdictVisible = true;
         const poster = document.createElement('div');
         const tone = /had it|collected/i.test(noteText) ? 'hit' : 'miss';
         poster.className = 'shot-poster';
@@ -2737,8 +2805,9 @@
         list.appendChild(poster);
       }
       calls.forEach((call) => {
+        const quiet = shotVisualQuiet(`call:${call.id}`, 'call');
         const poster = document.createElement('div');
-        poster.className = 'shot-poster';
+        poster.className = quiet ? 'shot-poster is-quiet' : 'shot-poster';
         poster.dataset.tone = 'call';
         const kicker = document.createElement('p');
         kicker.className = 'shot-poster-kicker';
@@ -2764,14 +2833,17 @@
         list.appendChild(poster);
       });
       if (note) note.hidden = true;
-      alert.hidden = !noteText && calls.length === 0;
+      alert.hidden = !verdictVisible && calls.length === 0;
       const hideShotCalls = document.getElementById('shotCallHide');
       if (hideShotCalls) hideShotCalls.hidden = calls.length === 0;
       if (mine) {
         mine.replaceChildren();
         if (myCall && myCall.word) {
+          const quietMine = shotVisualQuiet(`mine:${round}:${myCall.id || myCall.word}`, 'call');
           mine.hidden = false;
-          mine.className = 'shot-call-mine shot-poster';
+          mine.className = quietMine
+            ? 'shot-call-mine shot-poster is-quiet'
+            : 'shot-call-mine shot-poster';
           mine.dataset.tone = 'call';
           const kicker = document.createElement('p');
           kicker.className = 'shot-poster-kicker';
