@@ -2284,6 +2284,7 @@ async function buildViewerContext(displayName, playerToken, state, client = pool
       balls: Number(row.balls || 0),
       solvedCurrentWord: Boolean(row.solved_current_word),
       lobbyCipher: sanitizeLobbyCipher(row.lobby_cipher),
+      lobbyAcronym: String(row.lobby_acronym || ""),
     };
     sessionValid = true;
   };
@@ -2380,6 +2381,7 @@ async function buildViewerContext(displayName, playerToken, state, client = pool
     isSolved: Boolean(player.solvedCurrentWord),
     isChampion: isChampionPlayer(player.displayName, state),
     lobbyCipher: sanitizeLobbyCipher(player.lobbyCipher),
+    lobbyAcronym: String(player.lobbyAcronym || ""),
   };
 }
 
@@ -2655,6 +2657,7 @@ async function buildPublicStatePayload(state, displayName, playerToken, client =
     ...metrics,
     players,
     viewer,
+    lobbyAcronymWinner: await lobbyAcronymWinnerView(state, client),
     bingo: bingoRow ? serializeBingoPublicState(bingoRow) : null,
     revealFanfareKey,
     correctGuessWinners,
@@ -2707,6 +2710,7 @@ function serializeState(row) {
     awardAllBallsCount: Math.max(1, Math.min(5, Math.round(Number(row.award_all_balls_count) || 1))),
     shotCallBalls: shotCall.normalizeShotStake(row.shot_call_balls),
     blindSolveBalls: Math.max(0, Math.round(Number(row.blind_solve_balls) || 0)),
+    lobbyAcronymWinnerId: row.lobby_acronym_winner_id ? Number(row.lobby_acronym_winner_id) : null,
     scrambleWord: String(row.scramble_word || ""),
     championDisplayName: getEffectiveChampion(row),
     firstSolverPlayerId: row.first_solver_player_id ? Number(row.first_solver_player_id) : null,
@@ -2888,6 +2892,18 @@ async function updateState(patch, client = pool) {
     );
     updated = blindResult.rows[0] || updated;
   }
+  if (Object.prototype.hasOwnProperty.call(patch, "lobby_acronym_winner_id")) {
+    const winnerId = Number(patch.lobby_acronym_winner_id);
+    const winnerResult = await client.query(
+      `update app_state
+       set lobby_acronym_winner_id = $1,
+           updated_at = now()
+       where event_code = $2
+       returning *`,
+      [Number.isFinite(winnerId) && winnerId > 0 ? winnerId : null, currentEventCode()],
+    );
+    updated = winnerResult.rows[0] || updated;
+  }
   if (Object.prototype.hasOwnProperty.call(patch, "shot_call_balls")) {
     const stakeResult = await client.query(
       `update app_state
@@ -2949,6 +2965,7 @@ async function listPlayers(sessionId, client = pool) {
     balls: Number(row.balls || 0),
     solvedCurrentWord: Boolean(row.solved_current_word),
     lobbyCipher: sanitizeLobbyCipher(row.lobby_cipher),
+    lobbyAcronym: String(row.lobby_acronym || ""),
     away: Boolean(row.away_at),
     userId: row.user_id ? Number(row.user_id) : null,
   }));
@@ -3230,10 +3247,107 @@ async function clearSessionGuesses(sessionId, client = pool) {
          round_number = 0,
          submitted_at = null,
          lobby_cipher = '',
+         lobby_acronym = '',
          updated_at = now()
      where session_id = $1`,
     [sessionId]
   );
+  await client.query(
+    `update app_state
+     set lobby_acronym_winner_id = null,
+         updated_at = now()
+     where session_id = $1`,
+    [sessionId]
+  );
+}
+
+function lobbyAcronymInitial(word) {
+  const match = String(word || "").match(/[A-Za-z]/);
+  return match ? match[0].toUpperCase() : "";
+}
+
+function lobbyAcronymWords(value) {
+  return String(value || "").trim().split(/\s+/).filter(Boolean);
+}
+
+function cleanLobbyAcronym(value) {
+  return lobbyAcronymWords(value).slice(0, 5).map((word) => word.slice(0, 18)).join(" ").slice(0, 100);
+}
+
+function lobbyAcronymError(phrase, letters) {
+  const cipher = sanitizeLobbyCipher(letters);
+  if (cipher.length !== 5) return "Catch all five letters first.";
+  const words = lobbyAcronymWords(phrase);
+  if (!words.length) return "";
+  if (words.length !== 5) return "Use five words, one for each letter.";
+  for (let index = 0; index < 5; index += 1) {
+    if (lobbyAcronymInitial(words[index]) !== cipher[index]) {
+      return `Word ${index + 1} needs to start with ${cipher[index]}.`;
+    }
+  }
+  return "";
+}
+
+function lobbyAcronymMatches(phrase, letters) {
+  return lobbyAcronymError(phrase, letters) === "" && lobbyAcronymWords(phrase).length === 5;
+}
+
+async function shiftPlayerBalls(client, sessionId, playerId, delta) {
+  const amount = Math.trunc(Number(delta) || 0);
+  if (!amount) return;
+  const existing = await client.query(
+    `select id, balls, user_id, display_name
+     from players
+     where id = $1
+       and session_id = $2
+     for update`,
+    [playerId, sessionId],
+  );
+  const seat = existing.rows[0];
+  if (!seat) return;
+  const nextBalls = Math.round(Number(seat.balls) || 0) + amount;
+  const careerDelta = playerAccounts.ballDelta(seat.balls, nextBalls);
+  await client.query(
+    `update players
+     set balls = $1,
+         updated_at = now()
+     where id = $2
+       and session_id = $3`,
+    [nextBalls, seat.id, sessionId],
+  );
+  if (seat.user_id && careerDelta) {
+    await playerAccounts.adjustBallsEarned(client, seat.user_id, careerDelta);
+  }
+  await showRecap.syncPlayers(client, {
+    eventCode: currentEventCode(),
+    sessionId,
+    players: [{
+      id: seat.id,
+      displayName: seat.display_name,
+      balls: nextBalls,
+      signedIn: Boolean(seat.user_id),
+    }],
+  });
+}
+
+async function lobbyAcronymWinnerView(state, client) {
+  const winnerId = Number(state.lobby_acronym_winner_id || 0);
+  if (!winnerId || String(state.phase || "idle") !== "idle") return null;
+  const result = await client.query(
+    `select display_name, lobby_cipher, lobby_acronym
+     from players
+     where id = $1
+       and session_id = $2
+       and away_at is null`,
+    [winnerId, state.session_id],
+  );
+  const row = result.rows[0];
+  if (!row || !lobbyAcronymMatches(row.lobby_acronym, row.lobby_cipher)) return null;
+  return {
+    displayName: row.display_name,
+    letters: sanitizeLobbyCipher(row.lobby_cipher),
+    acronym: String(row.lobby_acronym || ""),
+  };
 }
 
 async function clearSessionPlayers(sessionId, client = pool) {
@@ -3869,6 +3983,13 @@ app.post("/api/public/lobby-cipher", async (req, res) => {
     if (String(state.phase || "idle") !== "idle") {
       throw new Error("The game has already started.");
     }
+    await client.query(
+      `select lobby_acronym_winner_id
+       from app_state
+       where session_id = $1
+       for update`,
+      [state.session_id],
+    );
     let player;
     if (authToken) {
       ({ row: player } = await resolvePlayerForAuth(state.session_id, authToken, client));
@@ -3888,24 +4009,116 @@ app.post("/api/public/lobby-cipher", async (req, res) => {
       const requested = sanitizeLobbyCipher(req.body.letter).slice(0, 1);
       locked += requested || randomLobbyCipherLetter();
     }
+    let acronym = String(player.lobby_acronym || "");
+    if (!lobbyAcronymMatches(acronym, locked)) {
+      if (Number(state.lobby_acronym_winner_id) === Number(player.id)) {
+        await shiftPlayerBalls(client, state.session_id, player.id, -1);
+        await client.query(
+          `update app_state
+           set lobby_acronym_winner_id = null,
+               updated_at = now()
+           where session_id = $1`,
+          [state.session_id],
+        );
+      }
+      acronym = "";
+    }
     await client.query(
       `update players
        set lobby_cipher = $1,
+           lobby_acronym = $2,
            updated_at = now()
-       where id = $2
-         and session_id = $3`,
-      [locked, player.id, state.session_id],
+       where id = $3
+         and session_id = $4`,
+      [locked, acronym, player.id, state.session_id],
     );
     await client.query("commit");
     flushLiveNotify(client);
+    const fresh = await getState();
     const publicState = await buildPublicStatePayload(
-      state,
+      fresh,
       player.display_name,
       player.player_token,
       pool,
       { authToken },
     );
     res.json({ ok: true, lobbyCipher: locked, publicState });
+  } catch (error) {
+    await client.query("rollback");
+    res.status(400).json({ ok: false, error: error.message });
+  } finally {
+    client.release();
+  }
+});
+
+app.post("/api/public/lobby-acronym", async (req, res) => {
+  const playerToken = normalizePlayerToken(req.body.playerToken);
+  const authToken = normalizePlayerToken(req.body.authToken);
+  if (!playerToken && !authToken) {
+    res.status(400).json({ ok: false, error: "Join the game first." });
+    return;
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const state = await getState(client);
+    if (String(state.phase || "idle") !== "idle") {
+      throw new Error("The game has already started.");
+    }
+    await client.query(
+      `select lobby_acronym_winner_id
+       from app_state
+       where session_id = $1
+       for update`,
+      [state.session_id],
+    );
+    let player;
+    if (authToken) {
+      ({ row: player } = await resolvePlayerForAuth(state.session_id, authToken, client));
+    } else {
+      player = await getPlayerByToken(state.session_id, playerToken, client);
+      if (!player) {
+        throw new Error("Join the game on this device first.");
+      }
+    }
+    if (player.away_at) {
+      throw new Error("Join the game first.");
+    }
+    const letters = sanitizeLobbyCipher(player.lobby_cipher);
+    const cleaned = cleanLobbyAcronym(req.body.phrase);
+    const problem = lobbyAcronymError(cleaned, letters);
+    if (problem) throw new Error(problem);
+    const phrase = lobbyAcronymMatches(cleaned, letters) ? cleaned : "";
+    if (phrase !== String(player.lobby_acronym || "") && Number(state.lobby_acronym_winner_id) === Number(player.id)) {
+      await shiftPlayerBalls(client, state.session_id, player.id, -1);
+      await client.query(
+        `update app_state
+         set lobby_acronym_winner_id = null,
+             updated_at = now()
+         where session_id = $1`,
+        [state.session_id],
+      );
+    }
+    await client.query(
+      `update players
+       set lobby_acronym = $1,
+           updated_at = now()
+       where id = $2
+         and session_id = $3`,
+      [phrase, player.id, state.session_id],
+    );
+    await client.query("commit");
+    flushLiveNotify(client);
+    const fresh = await getState();
+    const publicState = await buildPublicStatePayload(
+      fresh,
+      player.display_name,
+      player.player_token,
+      pool,
+      { authToken },
+    );
+    res.json({ ok: true, lobbyAcronym: phrase, publicState });
   } catch (error) {
     await client.query("rollback");
     res.status(400).json({ ok: false, error: error.message });
@@ -4381,6 +4594,7 @@ async function handleAdminAction(action, body) {
           mode: "lingo",
           phase: "idle",
           session_id: `session_${Date.now()}`,
+          lobby_acronym_winner_id: null,
           round_number: 0,
           current_word: "",
           answer_revealed: false,
@@ -4788,6 +5002,61 @@ async function handleAdminAction(action, body) {
       );
       return serializeState(await getState());
     }
+    case "award-lobby-acronym": {
+      const playerId = Number(body.playerId);
+      if (!Number.isFinite(playerId) || playerId <= 0) {
+        throw new Error("playerId is required.");
+      }
+      if (String(state.phase || "idle") !== "idle") {
+        throw new Error("The bonus ball is only for the waiting room.");
+      }
+      const client = await pool.connect();
+      try {
+        await client.query("begin");
+        const locked = await client.query(
+          `select lobby_acronym_winner_id
+           from app_state
+           where event_code = $1
+           for update`,
+          [currentEventCode()],
+        );
+        const seat = await client.query(
+          `select id, lobby_cipher, lobby_acronym
+           from players
+           where id = $1
+             and session_id = $2
+             and away_at is null
+           for update`,
+          [playerId, state.session_id],
+        );
+        const player = seat.rows[0];
+        if (!player || !lobbyAcronymMatches(player.lobby_acronym, player.lobby_cipher)) {
+          throw new Error("That player does not have a phrase for their letters.");
+        }
+        const previousId = Number(locked.rows[0]?.lobby_acronym_winner_id || 0);
+        if (previousId !== playerId) {
+          if (previousId) {
+            await shiftPlayerBalls(client, state.session_id, previousId, -1);
+          }
+          await shiftPlayerBalls(client, state.session_id, playerId, 1);
+          await client.query(
+            `update app_state
+             set lobby_acronym_winner_id = $1,
+                 updated_at = now()
+             where event_code = $2`,
+            [playerId, currentEventCode()],
+          );
+        }
+        await client.query("commit");
+        notifyLive();
+        return serializeState(await getState());
+      } catch (error) {
+        await client.query("rollback");
+        throw error;
+      } finally {
+        client.release();
+      }
+    }
     case "set-player-balls": {
       const playerId = Number(body.playerId);
       const balls = Number(body.balls);
@@ -5046,6 +5315,7 @@ async function handleAdminAction(action, body) {
           mode: "lingo",
           phase: "idle",
           session_id: `session_${Date.now()}`,
+          lobby_acronym_winner_id: null,
           round_number: 0,
           current_word: "",
           answer_revealed: false,

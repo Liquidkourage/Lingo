@@ -434,6 +434,46 @@
       border-color: #ffe08a;
     }
 
+    .lobby-acronym-panel {
+      display: grid;
+      gap: 0.45rem;
+      margin-top: 0.7rem;
+    }
+
+    .lobby-acronym-panel[hidden] {
+      display: none !important;
+    }
+
+    .lobby-acronym-help,
+    .lobby-acronym-empty {
+      margin: 0;
+      font-size: 0.78rem;
+      color: #c8c4b8;
+    }
+
+    .lobby-acronym-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.45rem;
+      align-items: center;
+    }
+
+    .lobby-acronym-phrase {
+      margin: 0;
+      font-weight: 700;
+    }
+
+    .lobby-acronym-meta {
+      margin: 0;
+      font-size: 0.75rem;
+      letter-spacing: 0.08em;
+      color: #9ad7ff;
+    }
+
+    .lobby-acronym-row button {
+      min-height: 36px;
+    }
+
     .tuning-row {
       display: flex;
       flex-wrap: wrap;
@@ -1867,6 +1907,11 @@
                 <button type="button" class="shot-bet-btn" data-shot-balls="5" aria-pressed="false">5</button>
               </div>
             </div>
+            <div class="lobby-acronym-panel" id="lobbyAcronymPanel" hidden>
+              <p class="flow-section-label">Pregame phrases</p>
+              <p class="lobby-acronym-help">One favorite gets 1 ball to start. Choosing someone else moves that ball.</p>
+              <div id="lobbyAcronymList"></div>
+            </div>
             <div class="flow-actions">
               <button id="revealResultsBtn" class="warning btn-flow" type="button">Reveal results</button>
               <button id="continueRoundBtn" class="good btn-flow" type="button">Continue guessing</button>
@@ -2844,6 +2889,61 @@
       if (forceRender || !rosterHasFocus()) {
         renderPlayerRoster(players, currentRound, phase, championName);
       }
+      renderLobbyAcronyms(
+        players,
+        phase,
+        state.session && state.session.lobbyAcronymWinnerId,
+      );
+    }
+
+    function renderLobbyAcronyms(players, phase, winnerId) {
+      const panel = document.getElementById('lobbyAcronymPanel');
+      const list = document.getElementById('lobbyAcronymList');
+      if (!panel || !list) return;
+      const idle = phase === 'idle';
+      panel.hidden = !idle;
+      list.replaceChildren();
+      if (!idle) return;
+      const phrases = players.filter((player) => String(player.lobbyAcronym || '').trim());
+      if (!phrases.length) {
+        const empty = document.createElement('p');
+        empty.className = 'lobby-acronym-empty';
+        empty.textContent = 'No phrases yet.';
+        list.appendChild(empty);
+        return;
+      }
+      phrases.forEach((player) => {
+        const row = document.createElement('div');
+        row.className = 'lobby-acronym-row';
+        const copy = document.createElement('div');
+        const meta = document.createElement('p');
+        meta.className = 'lobby-acronym-meta';
+        const letters = String(player.lobbyCipher || '').split('').join(' ');
+        meta.textContent = `${player.displayName || 'Player'} · ${letters}`;
+        const phrase = document.createElement('p');
+        phrase.className = 'lobby-acronym-phrase';
+        phrase.textContent = player.lobbyAcronym;
+        copy.appendChild(meta);
+        copy.appendChild(phrase);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'secondary';
+        const awarded = Number(winnerId) === Number(player.id);
+        button.textContent = awarded ? 'Has the ball' : 'Give 1 ball';
+        button.disabled = awarded;
+        button.addEventListener('click', () => {
+          runAction(
+            'award-lobby-acronym',
+            { playerId: player.id },
+            `${player.displayName} starts with 1 ball.`,
+          ).catch((error) => {
+            setStatus(els.actionStatus, error.message || 'Could not give that ball.', 'error');
+          });
+        });
+        row.appendChild(copy);
+        row.appendChild(button);
+        list.appendChild(row);
+      });
     }
 
     function renderPlayerRoster(players, currentRound, phase, championName) {

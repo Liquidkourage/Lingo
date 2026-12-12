@@ -4885,6 +4885,22 @@
       display: none !important;
     }
 
+    .lobby-acronym-winner {
+      margin: 0;
+      max-width: 100%;
+      text-align: center;
+      font-size: 0.62em;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      line-height: 1.25;
+      color: #ffe38a;
+      text-shadow: 0 1px 0 #000, 0 0 10px rgba(255, 196, 40, 0.45);
+    }
+
+    .lobby-acronym-winner[hidden] {
+      display: none !important;
+    }
+
     .lobby-header-kicker {
       font-size: 0.88em;
       font-weight: 800;
@@ -6741,6 +6757,7 @@
             <div class="player-board-header" id="playerBoardHeader">
               <div class="lobby-header-idle" id="lobbyHeaderIdle">
                 <span class="lobby-header-kicker">Lobby</span>
+                <p class="lobby-acronym-winner" id="lobbyAcronymWinner" hidden></p>
                 <span class="lobby-header-encourage" id="lobbyEncourage" hidden></span>
                 <span class="lobby-header-range" id="playerBoardRange" hidden></span>
                 <div class="lobby-header-pager" id="lobbyPager" hidden>
@@ -6825,6 +6842,7 @@
       playerBoardSummary: document.getElementById("playerBoardSummary"),
       playerBoardRange: document.getElementById("playerBoardRange"),
       lobbyEncourage: document.getElementById("lobbyEncourage"),
+      lobbyAcronymWinner: document.getElementById("lobbyAcronymWinner"),
       lobbyPager: document.getElementById("lobbyPager"),
       lobbyPagerDots: document.getElementById("lobbyPagerDots"),
       lobbyPagerLabel: document.getElementById("lobbyPagerLabel"),
@@ -7179,6 +7197,9 @@
         answerRevealed: phase === "ended",
         eventCode: "crane",
         joinCode: "CRANE",
+        lobbyAcronymWinner: urlParams.get("acronym") === "1"
+          ? { displayName: "Jordan", letters: "BZUOU", acronym: "Big Zebras Usually Own Umbrellas" }
+          : null,
         playSiteBaseUrl: "https://lingo.liquidkourage.com/play",
         players: phase === "idle"
           ? buildDemoPlayers(count)
@@ -8531,6 +8552,8 @@
         els.playerBoardGameTitle.hidden = false;
         els.lobbyEncourage.hidden = true;
         els.lobbyEncourage.textContent = "";
+        els.lobbyAcronymWinner.hidden = true;
+        els.lobbyAcronymWinner.textContent = "";
         els.lobbyPager.hidden = true;
         els.lobbyPagerDots.replaceChildren();
         els.lobbyPagerLabel.textContent = "";
@@ -8581,6 +8604,15 @@
       } else {
         els.lobbyEncourage.hidden = true;
         els.lobbyEncourage.textContent = "";
+      }
+
+      const winner = state.lobbyAcronymWinner;
+      if (winner && winner.displayName && winner.acronym) {
+        els.lobbyAcronymWinner.hidden = false;
+        els.lobbyAcronymWinner.textContent = `${winner.displayName} gets 1 ball — ${winner.acronym}`;
+      } else {
+        els.lobbyAcronymWinner.hidden = true;
+        els.lobbyAcronymWinner.textContent = "";
       }
     }
 

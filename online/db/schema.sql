@@ -43,6 +43,7 @@ alter table app_state add column if not exists event_code text;
 alter table app_state add column if not exists reject_illegal_words boolean not null default false;
 alter table app_state add column if not exists shot_call_balls integer not null default 0;
 alter table app_state add column if not exists blind_solve_balls integer not null default 0;
+alter table app_state add column if not exists lobby_acronym_winner_id bigint;
 update app_state set event_code = 'default' where event_code is null or event_code = '';
 alter table app_state alter column event_code set default 'default';
 
@@ -103,6 +104,7 @@ alter table players add column if not exists balls integer not null default 0;
 alter table players add column if not exists solved_current_word boolean not null default false;
 alter table players add column if not exists player_token text;
 alter table players add column if not exists lobby_cipher text not null default '';
+alter table players add column if not exists lobby_acronym text not null default '';
 create unique index if not exists idx_players_player_token on players(player_token) where player_token is not null;
 
 create table if not exists guess_submissions (

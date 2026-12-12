@@ -1303,6 +1303,41 @@
       min-height: 44px;
     }
 
+    .lobby-acronym {
+      display: none;
+      gap: 0.45rem;
+    }
+
+    .lobby-toy.is-ready .lobby-acronym {
+      display: grid;
+    }
+
+    .lobby-acronym label {
+      margin: 0;
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: rgba(255, 214, 120, 0.92);
+    }
+
+    .lobby-acronym input {
+      min-height: 44px;
+      width: 100%;
+      text-align: center;
+    }
+
+    .lobby-acronym button {
+      min-height: 44px;
+    }
+
+    .lobby-acronym-status {
+      margin: 0;
+      text-align: center;
+      font-size: 0.85rem;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .lobby-toy-cells span {
         text-shadow: none;
@@ -2257,6 +2292,12 @@
           <button id="lobbyToyLock" class="good" type="button">Freeze</button>
           <button id="lobbyToyReset" class="secondary" type="button">Reset</button>
         </div>
+        <form id="lobbyAcronymForm" class="lobby-acronym">
+          <label for="lobbyAcronymInput">Five words, one for each letter</label>
+          <input id="lobbyAcronymInput" type="text" maxlength="80" autocomplete="off" spellcheck="true" placeholder="One word per letter, in order" />
+          <button id="lobbyAcronymSave" class="good" type="submit">Share phrase</button>
+          <p class="lobby-acronym-status" id="lobbyAcronymStatus"></p>
+        </form>
       </section>
 
       <div class="host-message-compose" id="hostMessageCompose" hidden>
@@ -2617,6 +2658,9 @@
       lobbyToyCells: document.getElementById('lobbyToyCells'),
       lobbyToyLock: document.getElementById('lobbyToyLock'),
       lobbyToyReset: document.getElementById('lobbyToyReset'),
+      lobbyAcronymForm: document.getElementById('lobbyAcronymForm'),
+      lobbyAcronymInput: document.getElementById('lobbyAcronymInput'),
+      lobbyAcronymStatus: document.getElementById('lobbyAcronymStatus'),
       message: document.getElementById('message'),
       illegalGuessNote: document.getElementById('illegalGuessNote'),
       hostMessageCompose: document.getElementById('hostMessageCompose'),
@@ -4870,6 +4914,28 @@
         }
       });
       const full = locked.length >= 5;
+      els.lobbyToy.classList.toggle('is-ready', full);
+      if (full && els.lobbyAcronymInput && document.activeElement !== els.lobbyAcronymInput) {
+        const saved = String(state?.viewer?.lobbyAcronym || '');
+        if (els.lobbyAcronymInput.value !== saved && !els.lobbyAcronymInput.dataset.dirty) {
+          els.lobbyAcronymInput.value = saved;
+        }
+      }
+      if (!full && els.lobbyAcronymInput) {
+        els.lobbyAcronymInput.value = '';
+        delete els.lobbyAcronymInput.dataset.dirty;
+      }
+      if (els.lobbyAcronymStatus) {
+        const winnerId = Number(state?.lobbyAcronymWinnerId || 0);
+        const mine = Number(state?.viewer?.id || 0);
+        if (full && winnerId && winnerId === mine) {
+          els.lobbyAcronymStatus.textContent = 'You start with 1 ball.';
+        } else if (full && String(state?.viewer?.lobbyAcronym || '')) {
+          els.lobbyAcronymStatus.textContent = 'Phrase shared. The host picks a favorite.';
+        } else {
+          els.lobbyAcronymStatus.textContent = '';
+        }
+      }
       els.lobbyToyLock.disabled = lobbyToyBusy || full;
       els.lobbyToyLock.textContent = full ? 'All caught' : 'Freeze';
       els.lobbyToyReset.disabled = lobbyToyBusy || locked.length === 0;
@@ -4925,7 +4991,71 @@
     }
 
     function resetLobbyLetters() {
+      if (els.lobbyAcronymInput) delete els.lobbyAcronymInput.dataset.dirty;
       return postLobbyToy('reset');
+    }
+
+    function lobbyAcronymInitial(word) {
+      const match = String(word || '').match(/[A-Za-z]/);
+      return match ? match[0].toUpperCase() : '';
+    }
+
+    function lobbyAcronymProblem(phrase, letters) {
+      const cipher = String(letters || '').toUpperCase();
+      const words = String(phrase || '').trim().split(/\s+/).filter(Boolean);
+      if (cipher.length !== 5) return 'Catch all five letters first.';
+      if (!words.length) return '';
+      if (words.length !== 5) return 'Use five words, one for each letter.';
+      for (let index = 0; index < 5; index += 1) {
+        if (lobbyAcronymInitial(words[index]) !== cipher[index]) {
+          return `Word ${index + 1} needs to start with ${cipher[index]}.`;
+        }
+      }
+      return '';
+    }
+
+    async function saveLobbyAcronym(event) {
+      event.preventDefault();
+      const letters = lobbyToyLocked(currentState);
+      const phrase = String(els.lobbyAcronymInput?.value || '').trim().replace(/\s+/g, ' ');
+      const problem = lobbyAcronymProblem(phrase, letters);
+      if (problem) {
+        if (els.lobbyAcronymStatus) els.lobbyAcronymStatus.textContent = problem;
+        return;
+      }
+      if (LOBBY_TOY_PREVIEW) {
+        currentState.viewer.lobbyAcronym = phrase;
+        if (els.lobbyAcronymInput) delete els.lobbyAcronymInput.dataset.dirty;
+        renderLobbyToy(currentState);
+        return;
+      }
+      const authToken = getAuthToken();
+      const playerToken = getPlayerToken();
+      if (!playerToken && !authToken) {
+        setMessage('Join the game first.', 'error');
+        return;
+      }
+      try {
+        const response = await fetch('/api/public/lobby-acronym', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(TypeoEvent.eventJson({
+            authToken,
+            playerToken,
+            phrase,
+          })),
+        });
+        const payload = await response.json();
+        if (!response.ok || !payload.ok) {
+          throw new Error(payload.error || 'Could not share that phrase.');
+        }
+        if (els.lobbyAcronymInput) delete els.lobbyAcronymInput.dataset.dirty;
+        if (payload.publicState) renderPublicState(payload.publicState);
+      } catch (error) {
+        if (els.lobbyAcronymStatus) {
+          els.lobbyAcronymStatus.textContent = error.message || 'Could not share that phrase.';
+        }
+      }
     }
 
     function updateLobbyButtons() {
@@ -5711,6 +5841,12 @@
     });
     els.lobbyToyReset.addEventListener('click', () => {
       resetLobbyLetters().catch(() => {});
+    });
+    els.lobbyAcronymInput?.addEventListener('input', () => {
+      els.lobbyAcronymInput.dataset.dirty = 'true';
+    });
+    els.lobbyAcronymForm?.addEventListener('submit', (event) => {
+      saveLobbyAcronym(event).catch(() => {});
     });
     els.hostMessageInput.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') {
