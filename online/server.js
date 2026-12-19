@@ -3447,6 +3447,22 @@ app.post("/api/public/display-pair", async (req, res) => {
         [pairCode],
       );
     }
+    const attachRaw = String(req.body?.eventCode || "").trim().toLowerCase();
+    if (/^[a-z]{5}$/.test(attachRaw)) {
+      const game = await pool.query(
+        "select event_code from app_state where event_code = $1",
+        [attachRaw],
+      );
+      if (game.rows[0]) {
+        await pool.query(
+          `update display_pairs
+           set event_code = $1
+           where pair_code = $2
+             and (event_code is null or btrim(event_code) = '')`,
+          [attachRaw, pairCode],
+        );
+      }
+    }
     const existing = await pool.query(
       "select pair_code, event_code from display_pairs where pair_code = $1",
       [pairCode],

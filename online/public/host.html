@@ -1809,7 +1809,7 @@
             <button id="connectBtn" class="good" type="button">Pair screen</button>
             <button id="refreshBtn" class="secondary" type="button">Refresh</button>
           </div>
-          <p class="host-pair-hint">Set code is the 5-letter word players type. Pair screen uses the 4 digits on the venue screen.</p>
+          <p class="host-pair-hint">Set code is the 5-letter word players type. Pair screen uses the 4 digits on the venue screen. To move that screen to a new join code, set the new code, then pair the same 4 digits again.</p>
           <div id="connectStatus" class="status"></div>
         </div>
       </div>
@@ -2449,6 +2449,16 @@
 
     function storedEventCode() {
       return localStorage.getItem('lingo_host_event_code') || '';
+    }
+
+    function storedPairCode() {
+      const code = String(localStorage.getItem('lingo_host_pair_code') || '').trim();
+      return /^\d{4}$/.test(code) ? code : '';
+    }
+
+    function setStoredPairCode(code) {
+      if (!/^\d{4}$/.test(code)) return;
+      localStorage.setItem('lingo_host_pair_code', code);
     }
 
     function setStoredEventCode(value) {
@@ -4003,9 +4013,10 @@
         if (!response.ok || !payload.ok) {
           throw new Error(payload.error || 'Could not pair that screen.');
         }
+        setStoredPairCode(digits);
         setStatus(
           els.connectStatus,
-          `Venue screen paired. Players join with ${joinCode.toUpperCase()}.`,
+          `Venue screen paired. Players join with ${joinCode.toUpperCase()}. Pair these same 4 digits again to move the screen to a new join code.`,
           'success',
         );
       } catch (error) {
@@ -4364,6 +4375,9 @@
     applyHostEventCode(initialCode);
 
     els.adminKey.value = storedKey();
+    if (els.pairCodeInput && !els.pairCodeInput.value && storedPairCode()) {
+      els.pairCodeInput.value = storedPairCode();
+    }
   </script>
 </body>
 </html>

@@ -4626,10 +4626,10 @@
       position: relative;
       z-index: 1;
       display: grid;
-      gap: 0.12em;
+      gap: 0.08em;
       justify-items: center;
-      margin: 0.18em 0 0;
-      padding: 0.34em 0.5em 0.38em;
+      margin: 0.12em 0 0;
+      padding: 0.22em 0.5em 0.2em;
       border-radius: 0.35em;
       border: 2px solid rgba(255, 204, 0, 0.72);
       background: linear-gradient(180deg, rgba(0, 18, 48, 0.96) 0%, rgba(0, 6, 20, 0.98) 100%);
@@ -4655,6 +4655,30 @@
       text-shadow:
         0 0 18px rgba(255, 220, 80, 0.85),
         0 0 36px rgba(255, 170, 30, 0.35);
+    }
+
+    .idle-pair-code,
+    .live-pair-code {
+      margin: 0.18em 0 0;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      line-height: 1.2;
+      color: rgba(214, 232, 255, 0.92);
+      text-shadow: 0 1px 0 #000;
+    }
+
+    .idle-pair-code {
+      margin-top: 0;
+      font-size: 0.32em;
+    }
+
+    .live-pair-code {
+      font-size: 0.58em;
+    }
+
+    .idle-pair-code[hidden],
+    .live-pair-code[hidden] {
+      display: none !important;
     }
 
     /* Idle welcome: badge + join/lobby deck */
@@ -6320,6 +6344,10 @@
       word-break: break-word;
     }
 
+    .live-pair-code {
+      margin-top: 0.08em;
+    }
+
     .stage[data-phase="guessing"] .timer-panel,
     .stage[data-phase="results"] .timer-panel,
     .stage[data-phase="ended"] .timer-panel {
@@ -6690,6 +6718,7 @@
                 <img class="live-join-qr" id="liveJoinQr" width="160" height="160" alt="" />
               </div>
               <p class="live-join-url" id="liveJoinUrl"></p>
+              <p class="live-pair-code" id="livePairCode" hidden></p>
             </div>
           </aside>
 
@@ -6756,6 +6785,7 @@
               <div class="idle-join-wrap" id="idleJoinWrap" hidden>
                 <span class="idle-join-label">Join code</span>
                 <span class="idle-join-code" id="idleJoinCode"></span>
+                <span class="idle-pair-code" id="idlePairCode" hidden></span>
               </div>
               <p class="stage-byline">Presented by Liquid Kourage Entertainment</p>
             </div>
@@ -6837,10 +6867,12 @@
       playQr: document.getElementById("playQr"),
       idleJoinWrap: document.getElementById("idleJoinWrap"),
       idleJoinCode: document.getElementById("idleJoinCode"),
+      idlePairCode: document.getElementById("idlePairCode"),
       liveJoinDock: document.getElementById("liveJoinDock"),
       liveJoinCode: document.getElementById("liveJoinCode"),
       liveJoinQr: document.getElementById("liveJoinQr"),
       liveJoinUrl: document.getElementById("liveJoinUrl"),
+      livePairCode: document.getElementById("livePairCode"),
       idleCta: document.getElementById("idleCta"),
       idleCtaText: document.querySelector("#idleCta .idle-cta-text"),
       idleHostNote: document.getElementById("idleHostNote"),
@@ -8127,6 +8159,39 @@
       }
     }
 
+    function rememberDisplayPairCode(pairCode) {
+      if (!/^\d{4}$/.test(pairCode)) return;
+      try {
+        localStorage.setItem("lingo_display_pair_code", pairCode);
+      } catch (_error) {
+        // The digits still show for this visit.
+      }
+      paintDisplayPairCode(pairCode);
+    }
+
+    function paintDisplayPairCode(pairCode = savedPairCode()) {
+      const label = /^\d{4}$/.test(pairCode) ? `Pair code ${pairCode}` : "";
+      if (els.idlePairCode) {
+        els.idlePairCode.textContent = label;
+        els.idlePairCode.hidden = !label;
+      }
+      if (els.livePairCode) {
+        els.livePairCode.textContent = label;
+        els.livePairCode.hidden = !label;
+      }
+    }
+
+    function stripPairFromUrl() {
+      try {
+        const url = new URL(window.location.href);
+        if (!url.searchParams.has("pair")) return;
+        url.searchParams.delete("pair");
+        window.history.replaceState({}, "", url);
+      } catch (_error) {
+        // The pair code is already saved for this screen.
+      }
+    }
+
     async function requestDisplayRoom(body) {
       const response = await fetch("/api/public/display-room", {
         method: "POST",
@@ -8175,8 +8240,12 @@
     }
 
     let pairPollTimer = null;
+    let pairWatchTimer = null;
+    let pairWatchBusy = false;
     let pairSession = 0;
     let displayPaired = false;
+    let pairLinkConfirmed = false;
+    let pairSwitching = false;
 
     function stopPairPoll() {
       if (pairPollTimer) {
@@ -8270,22 +8339,127 @@
         return;
       }
       displayPaired = true;
+      pairLinkConfirmed = true;
       pairSession += 1;
       stopPairPoll();
-      try {
-        localStorage.removeItem("lingo_display_pair_code");
-      } catch (_error) {
-        // The game code is what this screen keeps.
-      }
+      rememberDisplayPairCode(pairCode);
       const joinCode = String(payload.joinCode || eventCode).trim().toUpperCase();
       showPairedJoin(joinCode);
       try {
         await requestDisplayRoom({ eventCode });
         await fetchPublicState();
         startDisplayLive();
+        startPairWatch();
         if (els.displayPair) els.displayPair.hidden = true;
       } catch (_error) {
         // The join code and QR stay up if the game board cannot load yet.
+        startPairWatch();
+      }
+    }
+
+    async function readDisplayPair(body) {
+      const response = await fetch("/api/public/display-pair", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body || {}),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.ok) {
+        throw new Error(payload.error || "Could not open a pair code.");
+      }
+      return payload;
+    }
+
+    function linkedPairEvent(payload) {
+      const eventCode = String(payload?.eventCode || "").trim().toLowerCase();
+      return /^[a-z]{5}$/.test(eventCode) ? eventCode : "";
+    }
+
+    function followPairedEvent(eventCode) {
+      if (pairSwitching || !/^[a-z]{5}$/.test(eventCode)) return;
+      pairSwitching = true;
+      try {
+        localStorage.setItem("lingo_display_event_code", eventCode);
+      } catch (_error) {
+        // Reload still asks the pair row which game this screen should show.
+      }
+      window.location.reload();
+    }
+
+    function returnDisplayToPairing() {
+      if (pairSwitching) return;
+      pairSwitching = true;
+      try {
+        localStorage.removeItem("lingo_display_event_code");
+      } catch (_error) {
+        // The next load shows the pair code again.
+      }
+      window.location.reload();
+    }
+
+    async function checkPairWatch() {
+      if (pairSwitching || pairWatchBusy || IS_DEMO) return;
+      const pairCode = savedPairCode();
+      if (!pairCode) return;
+      pairWatchBusy = true;
+      try {
+        const payload = await readDisplayPair({ pairCode });
+        rememberDisplayPairCode(String(payload.pairCode || pairCode).trim());
+        const linked = linkedPairEvent(payload);
+        if (linked) {
+          pairLinkConfirmed = true;
+          if (linked !== savedDisplayCode()) followPairedEvent(linked);
+          return;
+        }
+        if (pairLinkConfirmed && savedDisplayCode()) returnDisplayToPairing();
+      } finally {
+        pairWatchBusy = false;
+      }
+    }
+
+    function startPairWatch() {
+      if (pairWatchTimer || IS_DEMO) return;
+      pairWatchTimer = window.setInterval(() => {
+        checkPairWatch().catch(() => {});
+      }, 2000);
+      checkPairWatch().catch(() => {});
+    }
+
+    async function ensureDisplayPair(eventCode) {
+      const body = {};
+      const saved = savedPairCode();
+      if (saved) body.pairCode = saved;
+      if (/^[a-z]{5}$/.test(eventCode)) body.eventCode = eventCode;
+      const payload = await readDisplayPair(body);
+      const pairCode = String(payload.pairCode || "").trim();
+      rememberDisplayPairCode(pairCode);
+      const linked = linkedPairEvent(payload);
+      if (linked) {
+        pairLinkConfirmed = true;
+        if (linked !== savedDisplayCode()) {
+          followPairedEvent(linked);
+          return;
+        }
+      }
+      startPairWatch();
+    }
+
+    async function openSavedDisplayGame(eventCode) {
+      try {
+        localStorage.setItem("lingo_display_event_code", eventCode);
+      } catch (_error) {
+        // The code still shows on screen for this visit.
+      }
+      setStandby(true, "Connecting to the game server…");
+      await claimDisplayRoom();
+      await fetchPublicState();
+      startDisplayLive();
+      displayPaired = true;
+      try {
+        await ensureDisplayPair(eventCode);
+      } catch (_error) {
+        // The current game stays up if the pair code cannot be refreshed yet.
+        startPairWatch();
       }
     }
 
@@ -9379,6 +9553,7 @@
         els.idleJoinWrap.hidden = true;
         els.idleJoinCode.textContent = "";
       }
+      paintDisplayPairCode();
       if (els.idleCtaText) {
         els.idleCtaText.textContent = "Sign up — game starts soon";
       }
@@ -9412,6 +9587,7 @@
       if (els.liveJoinUrl) {
         els.liveJoinUrl.textContent = playSiteBaseDisplay(state);
       }
+      paintDisplayPairCode();
       if (!joinCode && els.liveJoinQr) {
         const qrUrl = "/api/play-qr";
         if (els.liveJoinQr.getAttribute("src") !== qrUrl) {
@@ -10602,21 +10778,45 @@
       const urlPair = pairCodeFromUrl();
       if (urlPair) {
         rememberPairCode(urlPair);
+        stripPairFromUrl();
         startPairing();
       } else {
-      const savedGame = savedDisplayCode();
-      if (savedGame) {
-        setStandby(true, "Connecting to the game server…");
-        try {
-          await claimDisplayRoom();
-          await fetchPublicState();
-          startDisplayLive();
-        } catch (_error) {
-          startPairing();
+        const savedPair = savedPairCode();
+        let pairPayload = null;
+        if (savedPair) {
+          try {
+            pairPayload = await readDisplayPair({ pairCode: savedPair });
+            rememberDisplayPairCode(String(pairPayload.pairCode || savedPair).trim());
+          } catch (_error) {
+            pairPayload = null;
+          }
         }
-      } else {
-        startPairing();
-      }
+        const linked = linkedPairEvent(pairPayload);
+        if (linked) {
+          try {
+            await openSavedDisplayGame(linked);
+          } catch (_error) {
+            startPairing();
+          }
+        } else if (pairPayload && !linked) {
+          try {
+            localStorage.removeItem("lingo_display_event_code");
+          } catch (_error) {
+            // Pairing starts from the digits on this screen.
+          }
+          startPairing();
+        } else {
+          const savedGame = savedDisplayCode();
+          if (savedGame) {
+            try {
+              await openSavedDisplayGame(savedGame);
+            } catch (_error) {
+              startPairing();
+            }
+          } else {
+            startPairing();
+          }
+        }
       }
 
       initKioskMode();
